@@ -2,11 +2,22 @@
 
 Use a fresh Git checkout at a path without spaces and a clean ESP-IDF v5.5 toolchain. A release must have no `firmware/src/secrets.h`. Never distribute a private build, an NVS image or a device flash dump. The packaging script checks the files and application metadata, but cannot prove that arbitrary binaries contain no credentials.
 
+## GitHub repository description and topics
+
+Suggested text for the repository’s **About** field
+
+> Detect motion with one ESP32 and a 2.4 GHz router using Wi-Fi CSI. Includes a local web dashboard, activity heatmap and optional Home Assistant integration over MQTT.
+
+Suggested topics
+
+`esp32` · `esp32-s3` · `esp-idf` · `wifi-csi` · `wifi-sensing` · `channel-state-information` · `motion-detection` · `home-assistant` · `mqtt` · `home-automation` · `websocket` · `heatmap`
+
 ## 1. Prepare and test
 
 - Set `firmware/version.txt` to the new semantic version, update the README asset names and write `docs/releases/vX.Y.Z.md`. The app descriptor and dashboard API both use this version.
 - Review third-party notices when dependencies change. Keep screenshots synthetic. Review the staged diff and commit the source.
-- Run the checks in the README and wait for CI when available. Run `python tools/pack.py` before the dashboard tests. The CI jobs build both chips and exercise the detector, event log, pattern matcher, USB setup and browser flows.
+- To refresh the eight README screenshots, run `uv run --with playwright tools/screenshots.py`. It opens the local demo and a simulated provisioning portal. No ESP32 connection is needed.
+- Run the [local checks](#local-validation-commands) and wait for CI when available. The CI jobs build both chips and exercise the detector, event log, pattern matcher, USB setup and browser flows.
 
 ## 2. Build from the repository root
 
@@ -36,3 +47,16 @@ gh release create v2.0.0 --draft --verify-tag --title "Lolisoft WiFi Radar v2.0.
 ```
 
 Review the assets, target commit, notes and hardware limitations in the draft before publishing. See the [GitHub CLI release command](https://cli.github.com/manual/gh_release_create) for the draft and tag options.
+
+## Local validation commands
+
+```powershell
+python tools/pack.py
+uv run tools/check_device.py http://radar.local/
+python -B -m unittest discover -s tests -p 'test_*.py'
+uv run --with playwright tests/dashboard_test.py
+uv run --with playwright tests/advanced_ui_test.py
+uv run --with playwright tests/portal_test.py
+```
+
+Only `tools/check_device.py` in the commands above needs a live board. The browser tests use Chromium or Edge. On a fresh machine, run `uv run --with playwright playwright install chromium` if needed. The C tests in `tests/detector_test.c`, `tests/pattern_test.c` and `tests/activity_log_test.c` include host compiler commands. They exercise synthetic traces, gain and phase changes, outliers, sparse samples, timer rollover, pattern matching and event transitions. Test the physical setup separately with an empty room, a walk across the link and a moving object.

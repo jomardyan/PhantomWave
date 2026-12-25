@@ -38,7 +38,7 @@ The serial log shows a device ID like `radar_0b0c0d0e0f10`, derived from the sta
 
 A moved chair, an opening door or a person can affect the same link. Recent motion can expire while a person sits still. For a light automation, use Motion to turn it on and Recent motion turning `OFF` for the delay. Treat `unavailable` as missing data and check sample quality before interpreting a quiet reading. Quality below 50 indicates an unstable link. Scene change can remain `ON` during later motion.
 
-The [training guide](../README.md#teach-the-board-two-motion-patterns) explains how to collect at least three examples of each action on the same access point and channel. A match can change as a motion ends and may remain visible for up to three seconds afterward. The ESP32 reports `unknown` before training, during recording, on an unstable or mismatched link, and when examples are ambiguous. A match only describes similarity to the two trained actions. One link cannot establish identity or confirm occupancy.
+The [training guide](GUIDE.md#teach-the-board-two-motion-patterns) explains how to collect at least three examples of each action on the same access point and channel. A match can change as a motion ends and may remain visible for up to three seconds afterward. The ESP32 reports `unknown` before training, during recording, on an unstable or mismatched link, and when examples are ambiguous. A match only describes similarity to the two trained actions. One link cannot establish identity or confirm occupancy.
 
 ## Topics and reconnect behavior
 
