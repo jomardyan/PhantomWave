@@ -1,6 +1,9 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const paths = {
+  book:'M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14',
+  search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Zm-2 5.5 5 5',
+  info:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 11v5m0-9v.4',
   lab:'M9 3h6m-5 0v7L4 19a1.5 1.5 0 0 0 1.3 2h13.4a1.5 1.5 0 0 0 1.3-2l-6-9V3M8 14h8m-5 3h.1',
   learn:'M3 9 12 4l9 5-9 5zM6 11v6q6 5 12 0v-6m3-2v7',
   person:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v2',
@@ -67,6 +70,7 @@ function navigate(){
   if(section==='settings'){if(!dirty)fillSettings(state.sensitivity,state.hold);info();}
   if(section==='events') renderEvents();
   if(!inPortal)RadarLab.route(section);
+  RadarHelp.sync();
   if(!inPortal)renderInsights();
   drawCharts();
 }
@@ -96,11 +100,6 @@ $('editRoom').onclick=()=>{
     storeLocal('room',room=s);write('room',room);renderEvents();
   });$('roomName').value=room;$('roomName').select();
 };
-$('help').onclick=()=>modal('How sensing works',
-  '<p>Your ESP32 measures changes in the Wi-Fi path to your router. Movement by a person, a pet or an object can change that path. The activity score reflects the amount of change.</p>'+
-  '<p><strong>Motion radar</strong> displays 24 frequency bands around a circle. Bright regions show more signal variation. Their positions do not indicate direction or distance.</p>'+
-  '<p><strong>Scene changed</strong> means the signal settled into a different pattern. A moved chair, an open door or a person standing still can all cause this.</p>'+
-  '<p>Use the heatmap for band history or the room layout to record where you placed the devices. All sensing runs locally.</p>');
 function connection(){
   if(!demo){
     modal('Device connection','<p>Open the dashboard on the same local network using <strong>http://radar.local/</strong> or the IP address shown by the USB setup tool.</p><p>To change networks, open the Wi-Fi menu or hold <strong>BOOT</strong> for 4 seconds while the ESP32 is running.</p>','Wi-Fi setup',()=>{location.hash='wifi';});
@@ -661,6 +660,7 @@ async function setupPage(){
   await scan();
 }
 initInsights();
+RadarHelp.init();
 navigate();
 if(inPortal)setupPage();
 else{

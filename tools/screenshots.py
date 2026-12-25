@@ -48,6 +48,11 @@ def capture(out):
             })
 
         screen("dashboard.png", "#insights")
+        page.click("#help")
+        expect(page.locator("#guide")).to_be_visible()
+        page.mouse.move(0, 0)
+        page.locator("#guide").screenshot(path=out / "field-guide.png", animations="disabled")
+        page.click("#guideClose")
         for mode, name in (("heat", "wifi-csi-heatmap"), ("map", "esp32-router-placement")):
             page.locator(f'[data-view="{mode}"]').click()
             expect(page.locator("#" + mode)).to_be_visible()
@@ -99,7 +104,7 @@ if __name__ == "__main__":
                        cwd=ROOT, check=True)
         for name in ("dashboard", "wifi-csi-heatmap", "esp32-router-placement", "mobile-motion-dashboard",
                      "motion-event-log", "esp32-s3-rgb-led", "motion-training", "wifi-setup",
-                     "signal-lab", "ghost-replay", "light-painting"):
+                     "signal-lab", "ghost-replay", "light-painting", "field-guide"):
             source = "portal" if name == "wifi-setup" else name
             shutil.copyfile(out / f"{source}.png", DOCS / f"{name}.png")
             print(name)

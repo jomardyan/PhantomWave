@@ -1,6 +1,14 @@
 # Wi-Fi Radar setup and calibration guide
 
-[Install the firmware](../README.md#flash-the-esp32-firmware) · [Connect with a phone](../README.md#connect-with-a-phone) · [Signal Lab](#signal-lab) · [Local API](API.md)
+[Install the firmware](../README.md#flash-the-esp32-firmware) · [Connect with a phone](../README.md#connect-with-a-phone) · [Field guide](#use-the-field-guide) · [Signal Lab](#signal-lab) · [Local API](API.md)
+
+## Use the Field guide
+
+In v3.1.0, the ESP32 dashboard and the standalone demo include searchable help. Search runs locally without internet access.
+
+- **For a quick explanation**, tap an **ⓘ** beside a section label. You can also hover over it or use **Tab** to focus it. Follow the link in the tip for the full guide entry.
+- **To find a topic**, select **?** at the top right. The **Field guide** prioritizes the current section. Search for a term such as **calibration** and choose **Open page** when the entry links to a dashboard page.
+- **To dismiss help**, press **Escape** or use the guide’s close button.
 
 ## Change networks or recover access
 

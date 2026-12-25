@@ -46,6 +46,7 @@ jobs:
           python tests/dashboard_test.py
           python tests/advanced_ui_test.py
           python tests/portal_test.py
+          python tests/help_ui_test.py
           python tests/lab_ui_test.py
           python tests/signatures_ui_test.py
           python tests/spatial_test.py

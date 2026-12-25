@@ -2,7 +2,7 @@
 
 Build a **camera-free motion sensor** with one ESP32 or ESP32-S3 and your existing 2.4 GHz router. Lolisoft WiFi Radar uses Wi-Fi Channel State Information (CSI) to detect movement, measure lasting changes in a room and display activity in a local web dashboard.
 
-[Quick start](#quick-start) · [Signal Lab](#signal-lab) · [Heatmap and placement](#wi-fi-csi-heatmap-and-router-placement) · [Motion training](#train-the-sensor-to-compare-walking-and-object-movement) · [Home Assistant](#home-assistant-mqtt-and-local-api) · [Release notes](docs/releases/v3.0.0.md) · [MIT license](LICENSE)
+[Quick start](#quick-start) · [Field guide](#offline-field-guide) · [Signal Lab](#signal-lab) · [Heatmap and placement](#wi-fi-csi-heatmap-and-router-placement) · [Motion training](#train-the-sensor-to-compare-walking-and-object-movement) · [Home Assistant](#home-assistant-mqtt-and-local-api) · [Release notes](docs/releases/v3.1.0.md) · [MIT license](LICENSE)
 
 ![Lolisoft WiFi Radar dashboard showing a motion event, signal activity above the threshold, a walking match and Wi-Fi sample quality](docs/dashboard.png)
 
@@ -10,7 +10,7 @@ Build a **camera-free motion sensor** with one ESP32 or ESP32-S3 and your existi
 
 ## Quick start
 
-**Try the dashboard without hardware.** Download `lolisoft-wifi-radar-v3.0.0-demo.html` from the release assets and open it in a browser. Choose **Lab** to explore the ten experiments with simulated signals. From a Git checkout, run `python tools/pack.py` and open `WiFi Radar.html`.
+**Try the dashboard without hardware.** From a Git checkout, run `python tools/pack.py` and open `WiFi Radar.html` in a browser. Choose **Lab** to explore the ten experiments with simulated signals. Use **?** for the offline guide. The standalone preview in a packaged release is `lolisoft-wifi-radar-v3.1.0-demo.html`.
 
 **Build the sensor.** You need a board with at least 4 MB of flash, a USB data cable and a 2.4 GHz Wi-Fi network. For consistent sampling, the gateway should answer pings. Once configured, the board runs without a PC, cloud service or internet connection.
 
@@ -21,8 +21,8 @@ Build a **camera-free motion sensor** with one ESP32 or ESP32-S3 and your existi
 
 ### Flash the ESP32 firmware
 
-1. Download **`lolisoft-wifi-radar-v3.0.0.zip`** from GitHub Releases. The named ZIP includes both firmware builds. GitHub’s automatic source archives require a [source build](#rebuild-from-source).
-2. Compare the ZIP’s SHA-256 hash with `SHA256SUMS.txt` and extract it. On Windows, use `Get-FileHash .\lolisoft-wifi-radar-v3.0.0.zip -Algorithm SHA256`.
+1. Check [GitHub Releases](https://github.com/jomardyan/PhantomWave/releases) for **`lolisoft-wifi-radar-v3.1.0.zip`** with both firmware builds. If the named ZIP is unavailable or you downloaded a source archive, follow the [source build instructions](#rebuild-from-source).
+2. Compare the ZIP’s SHA-256 hash with `SHA256SUMS.txt` and extract it. On Windows, use `Get-FileHash .\lolisoft-wifi-radar-v3.1.0.zip -Algorithm SHA256`.
 3. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and connect the board. On dual-port ESP32-S3 boards, use **COM** or **UART**. Back up anything you need first. Flashing replaces the bootloader, partition table and application.
 
 From the extracted folder, run **only the command for your chip**. Replace `COM3` with your serial port.
@@ -51,6 +51,12 @@ uv run --with esptool==5.7.0 tools/flash.py --chip esp32 --port COM3
   <img src="docs/wifi-setup.png" width="205" alt="Phone connected to the ESP32 setup hotspot with a sample 2.4 GHz network selected">
   <img src="docs/mobile-motion-dashboard.png" width="244" alt="Mobile dashboard displaying a motion alert and the Calibrate button">
 </p>
+
+## Offline Field guide
+
+Select **?** in the top right of the dashboard to search the **Field guide**. Topics for the current page appear first. Try searching for **calibration** or **heatmap**, then choose **Open page** where available. For a quick tip, tap an **ⓘ** beside a label, hover over it or focus it with the keyboard. Help works offline on the ESP32 and in the demo.
+
+![Searchable offline Field guide in the Lolisoft WiFi Radar dashboard for ESP32 Wi-Fi CSI sensing](docs/field-guide.png)
 
 ## Signal Lab
 

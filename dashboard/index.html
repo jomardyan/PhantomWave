@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="sculpture.css">
 <link rel="stylesheet" href="spatial.css">
 <link rel="stylesheet" href="signatures.css">
+<link rel="stylesheet" href="help.css">
 </head>
 <body>
 <script>if(location.hostname==='192.168.4.1')document.body.classList.add('provisioning');</script>
@@ -32,7 +33,7 @@
    <a href="#settings"><i data-icon="tune"></i>Settings</a>
    <a href="#wifi"><i data-icon="wifi"></i>Wi-Fi</a>
   </nav>
-  <div class="head-end"><button class="pill" id="linkStatus"><span class="light"></span><span id="linkLabel">Connecting</span></button><span class="divider"></span><button class="iconBtn" id="help" aria-label="How sensing works" title="How sensing works"><i data-icon="help"></i></button></div>
+  <div class="head-end"><button class="pill" id="linkStatus"><span class="light"></span><span id="linkLabel">Connecting</span></button><span class="divider"></span><button class="iconBtn" id="help" aria-label="Help and field guide" aria-haspopup="dialog" aria-controls="guide" title="Field guide (?)"><i data-icon="help"></i><span>Help</span></button></div>
  </div>
 </header>
 <main class="wrap">
@@ -108,7 +109,7 @@
  </section>
  <section id="lab" hidden>
   <div class="heading" id="labTop">
-   <div><h1 id="labTitle">Signal Lab</h1><p id="labBlurb"></p></div>
+   <div><h1><span id="labTitle">Signal Lab</span></h1><p id="labBlurb"></p></div>
    <div class="actions"><a href="#lab" id="labBack" class="btn"><i data-icon="grid"></i>All tools</a>
     <select id="labSwitch" aria-label="Switch lab tool"></select></div>
   </div>
@@ -223,8 +224,37 @@
    <p role="status" id="joinStatus"></p>
   </article>
  </section>
- <footer><span><i data-icon="shield"></i>Local processing</span><span id="source"></span></footer>
+ <footer><span><i data-icon="shield"></i>Local processing</span><button id="guideLink" aria-haspopup="dialog"><i data-icon="book"></i>Field guide</button><span id="source"></span></footer>
 </main>
+<div id="quickHelp" hidden>
+ <div class="row"><strong id="tipTitle"></strong><button class="iconBtn" id="tipClose" aria-label="Close tip"><i data-icon="close"></i></button></div>
+ <p id="tipBody" role="tooltip"></p>
+ <button class="textLink" id="tipOpen" aria-haspopup="dialog">Read guide <i data-icon="arrow"></i></button>
+</div>
+<dialog id="guide" aria-labelledby="guideHeading">
+ <div class="guideTop">
+  <h2 id="guideHeading" tabindex="-1" autofocus><i data-icon="book"></i>Field guide</h2>
+  <span class="guideBadge"><i data-icon="check"></i>Available offline</span>
+  <button class="iconBtn" id="guideClose" aria-label="Close guide"><i data-icon="close"></i></button>
+ </div>
+ <div class="guideBody">
+  <div class="guideTools">
+   <button id="guideBrowse" aria-controls="guideTopics"><i data-icon="list"></i><span>Topics</span></button>
+   <label class="guideFind"><i data-icon="search"></i><input id="guideSearch" type="search" autocomplete="off" placeholder="Search the guide" aria-label="Search the field guide" maxlength="96" enterkeyhint="search"></label>
+  </div>
+  <div id="guideTopics" role="group" aria-label="Guide topics"></div>
+  <article id="guidePage" aria-labelledby="guideTitle" tabindex="0">
+   <div id="guideGroup"></div>
+   <h3 id="guideTitle" tabindex="-1"></h3>
+   <p id="guideIntro"></p>
+   <div id="guideSteps"></div>
+   <div class="guideLinks">
+    <button class="btn primary" id="guideGo">Open page <i data-icon="arrow"></i></button>
+    <button id="guideRelated" class="textLink"></button>
+   </div>
+  </article>
+ </div>
+</dialog>
 <dialog id="modal" aria-labelledby="modalTitle">
  <div class="row"><h2 id="modalTitle"></h2><button class="iconBtn" id="dismiss" aria-label="Close"><i data-icon="close"></i></button></div>
  <div id="content"></div>
@@ -236,6 +266,9 @@
 <script src="signatures.js"></script>
 <script src="lab.js"></script>
 <script src="insights.js"></script>
+<script src="guide.js"></script>
+<script src="tips.js"></script>
+<script src="help.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

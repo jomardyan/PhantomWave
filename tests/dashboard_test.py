@@ -47,6 +47,8 @@ with sync_playwright() as pw:
     page.click("#confirm")
     assert page.inner_text("#room") == "Office <test>"
     page.click("nav a[href='#settings']")
+    # Hash navigation reveals the slider asynchronously. A hidden input cannot take focus.
+    page.locator("#sense").wait_for(state="visible")
     page.locator("#sense").press("ArrowRight")
     page.click("#save")
     page.reload()

@@ -96,6 +96,13 @@ def main():
         for width in (390, 320):
             page.set_viewport_size({"width": width, "height": 844})
             verify_portal()
+        page.tap("#portal .tipButton")
+        page.tap("#tipOpen")
+        expect(page.locator("#guideTitle")).to_contain_text("Wi-Fi")
+        expect(page.locator("#guideGo")).to_be_hidden()
+        page.tap("#guideClose")
+        expect(page.locator("#quickHelp")).to_be_hidden()
+        verify_portal()
 
         network = page.locator("#network")
         network.select_option(value="manual")
