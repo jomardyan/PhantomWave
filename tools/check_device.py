@@ -1,0 +1,167 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["websockets>=15,<18"]
+# ///
+"""Read-only live check. Run uv run tools/check_device.py http://radar.local/."""
+
+import argparse
+import gzip
+import json
+import sys
+from urllib.parse import urlsplit
+from urllib.request import ProxyHandler, Request, build_opener
+
+from websockets.sync.client import connect
+
+
+def check(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def integer(value, low=0, high=2**64 - 1):
+    return type(value) is int and low <= value <= high
+
+
+def validate_v2(sample):
+    labels = {"unknown", "human", "object"}
+    for key, maximum in [
+        ("session", 2**32 - 1), ("quality", 100), ("activeBands", 24),
+        ("sceneScore", 100), ("calibrationSamples", 65535),
+        ("accepted", 2**32 - 1), ("skipped", 2**32 - 1),
+    ]:
+        check(integer(sample[key], 0, maximum), f"Invalid {key}")
+    check(all(type(sample[k]) is bool for k in ("unstable", "sceneChanged")),
+          "Invalid signal flags")
+    stats = sample["stats"]
+    check(integer(stats["motions"]) and integer(stats["changes"]) and
+          integer(stats["motionMs"], 0, sample["uptime"]) and
+          integer(stats["activeMs"], 0, stats["motionMs"]) and
+          (stats["lastMotion"] is None or integer(stats["lastMotion"], 0, sample["uptime"])),
+          "Invalid session statistics")
+    training = sample["training"]
+    check(all(integer(training[k], 0, 6) for k in ("human", "object")) and
+          all(type(training[k]) is bool for k in ("ready", "mismatch")) and
+          all(integer(training[k], 0, 100) for k in ("progress", "similarity")) and
+          training["match"] in labels and training["target"] in labels,
+          "Invalid training data")
+    if training["ready"]:
+        check(not training["mismatch"] and min(training["human"], training["object"]) >= 3,
+              "Model ready without enough examples on this link")
+    if training["match"] == "unknown":
+        check(training["similarity"] == 0, "Unknown match has nonzero similarity")
+    else:
+        check(training["ready"] and not sample["unstable"] and training["similarity"] > 0,
+              "Match reported without a ready model or stable signal")
+    led = sample["led"]
+    check(all(type(led[k]) is bool for k in ("supported", "ok", "testing")) and
+          all(integer(led[k], 0, 255) for k in ("red", "green", "blue")) and
+          all(integer(led[k], 0, 100) for k in ("brightness", "heat")) and
+          (not led["supported"] or led["pin"] in (38, 48)), "Invalid LED status")
+    ids = set()
+    for event in sample["events"]:
+        check(integer(event["id"], 1) and event["id"] not in ids and
+              integer(event["duration"], 0, sample["uptime"]) and
+              type(event["interrupted"]) is bool and event["match"] in labels,
+              "Invalid or duplicate event")
+        ids.add(event["id"])
+
+
+def validate_history(raw, session):
+    history = json.loads(raw)
+    points = history["points"]
+    heat = history["heat"]
+    check(history["session"] == session, "Device restarted while fetching history")
+    check(isinstance(points, list) and 0 < len(points) <= 120, "Missing or oversized history")
+    check(isinstance(heat, list) and len(heat) == len(points), "Missing heat samples")
+    previous = -1
+    for (at, activity, rssi, rate), bands in zip(points, heat):
+        check(bands is None if activity < 0 else
+              isinstance(bands, list) and len(bands) == 24 and all(integer(v, 0, 100) for v in bands),
+              "Incorrect heat sample")
+        # -1 is an intentional activity gap during calibration or a lost signal.
+        check(integer(at, previous + 1) and integer(activity, -1, 100) and
+              integer(rssi, -128, 0) and integer(rate, 0, 100),
+              "Invalid or out-of-order history point")
+        previous = at
+    return points
+
+
+def validate(raw):
+    sample = json.loads(raw)
+    check(sample["state"] in {"no_signal", "calibrating", "idle", "motion", "changed"},
+          "Unknown detector state")
+    check(type(sample["presence"]) is bool, "Invalid presence flag")
+    check(sample["board"] in {"ESP32-S3", "ESP32"}, "Unknown board")
+    for key, low, high in [
+        ("progress", 0, 100), ("activity", 0, 100), ("threshold", 0, 100),
+        ("sensitivity", 1, 100), ("hold", 5, 120), ("rssi", -128, 0),
+        ("channel", 1, 14), ("pps", 0, 100),
+    ]:
+        check(type(sample[key]) is int and low <= sample[key] <= high, f"Invalid {key}")
+    check(len(sample["bins"]) == 24 and all(
+        type(item) is int and 0 <= item <= 100 for item in sample["bins"]), "Invalid CSI bins")
+    check(integer(sample["uptime"]), "Invalid device uptime")
+    previous = sample["uptime"]
+    for event in sample["events"]:
+        check(0 <= event["at"] <= previous and 0 <= event["peak"] <= 100 and event["type"],
+              "Invalid event or order")
+        previous = event["at"]
+    if "version" in sample:
+        check(str(sample["version"]).startswith("2."), "Unsupported firmware version")
+        validate_v2(sample)
+    return sample
+
+
+def inspect(address):
+    url = urlsplit(address if "://" in address else "http://" + address)
+    check(url.scheme == "http" and url.hostname and not url.username and not url.password,
+          "Use the device's local HTTP address")
+    origin = "http://" + url.netloc
+    opener = build_opener(ProxyHandler({}))
+    with opener.open(Request(origin + "/", headers={"Accept-Encoding": "gzip"}), timeout=5) as res:
+        check(res.headers.get("Content-Encoding") == "gzip", "Expected a gzip dashboard")
+        page = gzip.decompress(res.read()).lower()
+        check(b"<html" in page and b"/api/status" in page, "Dashboard missing or incomplete")
+    with opener.open(origin + "/api/status", timeout=5) as res:
+        initial = validate(res.read())
+    print(f'{initial["board"]} at {initial["ip"]} on channel {initial["channel"]}')
+    print(f"Dashboard and REST passed ({len(page):,} bytes uncompressed)")
+    # Older firmware lacks a version field and a trace endpoint.
+    history = None
+    if "version" in initial:
+        with opener.open(origin + "/api/history", timeout=5) as res:
+            history = validate_history(res.read(), initial["session"])
+        print(f'Firmware {initial["version"]}, {len(history)} history points verified')
+
+    with connect("ws://" + url.netloc + "/ws", origin=origin, open_timeout=5,
+                 close_timeout=2, proxy=None) as stream:
+        frames = [validate(stream.recv(timeout=4)) for _ in range(5)]
+    times = [frame["uptime"] for frame in frames]
+    check(all(a < b for a, b in zip(times, times[1:])), "WebSocket frames are stale")
+    last = frames[-1]
+    if history is not None:
+        check(all(s.get("session") == initial["session"] and s.get("version") == initial["version"]
+                  for s in frames), "WebSocket and REST sessions differ")
+        check(history[-1][0] <= times[-1], "History is ahead of the live stream")
+        t = last["training"]
+        print(f'Link quality {last["quality"]}/100, {last["activeBands"]}/24 active bands, '
+              f'scene score {last["sceneScore"]}/100, LED {last["led"]["mode"]}')
+        print(f'{t["human"]} human examples, {t["object"]} object examples, '
+              f'current match {t["match"]}')
+    print(f'WebSocket passed, five snapshots in {times[-1] - times[0]} ms')
+    print(f'{last["state"]}, {last["pps"]} packets/s, {last["rssi"]} dBm')
+    if last["state"] == "no_signal":
+        print("The API is working, but usable CSI is missing. Check the router and link.")
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("address", nargs="?", default="http://radar.local/")
+    try:
+        sys.exit(inspect(parser.parse_args().address))
+    except Exception as error:
+        print(f"Check failed: {error}", file=sys.stderr)
+        sys.exit(1)

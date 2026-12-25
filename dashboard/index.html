@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#090e13">
+<title>Lolisoft · WiFi Radar</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230a171b' stroke='%2356f2c0' stroke-width='2'/%3E%3Cpath d='M16 16L26 6' stroke='%2356f2c0' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%2356f2c0'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<script>if(location.hostname==='192.168.4.1')document.body.classList.add('provisioning');</script>
+<header>
+ <div class="wrap top">
+  <a class="brand" href="#overview" aria-label="Lolisoft WiFi Radar">
+   <svg viewBox="0 0 40 40" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+    <path d="M37 18a17 17 0 1 1-13-14.5M30 19a10 10 0 1 1-9-9"/>
+    <path d="m20 20 14-14" stroke-width="3"/><circle cx="20" cy="20" r="3" fill="currentColor"/>
+    <circle cx="6" cy="10" r="2" fill="currentColor" stroke="none"/>
+   </svg>
+   <span><b>Lolisoft</b> <span>WiFi Radar</span></span>
+  </a>
+  <nav aria-label="Main">
+   <a href="#overview"><i data-icon="grid"></i>Overview</a>
+   <a href="#training"><i data-icon="learn"></i>Training</a>
+   <a href="#events"><i data-icon="list"></i>Event log</a>
+   <a href="#settings"><i data-icon="tune"></i>Settings</a>
+   <a href="#wifi"><i data-icon="wifi"></i>Wi-Fi</a>
+  </nav>
+  <div class="head-end"><button class="pill" id="linkStatus"><span class="light"></span><span id="linkLabel">Connecting</span></button><span class="divider"></span><button class="iconBtn" id="help" aria-label="How sensing works" title="How sensing works"><i data-icon="help"></i></button></div>
+ </div>
+</header>
+<main class="wrap">
+ <section id="overview">
+  <div class="heading">
+   <div><h1><span id="room">Living room</span><button id="editRoom" class="iconBtn" title="Rename room" aria-label="Rename room"><i data-icon="edit"></i></button></h1>
+   <div class="meta"><i data-icon="chip"></i><span id="board">ESP32</span><b></b>2.4 GHz<b></b><span id="channel">Channel —</span><a id="ledLink" href="#settings" title="Configure the onboard heatmap LED" hidden><span class="ledDot"></span><span id="ledShort">LED</span></a></div></div>
+   <div class="actions"><button id="connect" class="btn"><i data-icon="plug"></i><span>Connect device</span></button><button id="calibrate" class="btn primary"><i data-icon="target"></i>Calibrate</button></div>
+  </div>
+  <div id="notice" hidden role="status"></div>
+  <div class="monitor">
+   <article class="card field">
+    <div class="row cap"><h2><i data-icon="radar"></i><span id="fieldTitle">Motion radar</span></h2>
+      <div id="views" class="seg" role="group" aria-label="Sensing view">
+       <button data-view="radar" title="Motion radar" aria-label="Motion radar" aria-pressed="true"><i data-icon="radar"></i></button>
+       <button data-view="heat" title="Frequency heatmap" aria-label="Frequency heatmap" aria-pressed="false"><i data-icon="heat"></i></button>
+       <button data-view="map" title="Room layout" aria-label="Room layout" aria-pressed="false"><i data-icon="map"></i></button>
+      </div>
+    </div>
+    <div class="scope" id="scope">
+     <canvas id="radar" aria-label="Radar-style visualization of signal activity across 24 frequency bands, no positions"></canvas>
+     <div id="heat" hidden><canvas id="waterfall" aria-label="Activity over the last minute by frequency band. Tap a band for its value."></canvas><div class="caption"><span id="heatReadout">24 CSI bands · 60 s</span><span>Low <em></em> High</span></div></div>
+     <div id="map" hidden>
+      <svg id="plan" viewBox="0 0 450 246" role="group" aria-label="Editable room layout">
+       <g stroke="#3b535d" fill="#172930" stroke-width="2.5" stroke-linejoin="round">
+        <rect x="12" y="14" width="426" height="219" fill="#112129" stroke="none"/>
+        <path d="M65 233H12V14H438V233H128" stroke="#68828c" fill="none" stroke-width="4"/>
+        <path d="M65 233v-57a57 57 0 0 1 57 57" fill="none" stroke-dasharray="4 4"/>
+        <path d="M158 14h113M438 105v64" stroke="#80c7c4" stroke-width="5"/>
+        <rect x="36" y="35" rx="8" width="157" height="61"/><rect x="49" y="47" rx="5" width="65" height="49"/><rect x="115" y="47" rx="5" width="65" height="49"/>
+        <rect x="68" y="119" rx="13" width="106" height="40"/>
+        <rect x="372" y="154" rx="4" width="44" height="61"/><path d="M397 160v49"/>
+        <circle cx="367" cy="62" r="31"/><circle cx="367" cy="62" r="14"/>
+       </g>
+       <line id="path" stroke="#56f2c0" stroke-dasharray="6 4" stroke-width="2.5"/>
+       <g id="routerPos" class="handle" tabindex="0" role="button" aria-label="Move router using arrow keys"><circle r="16"/><g data-symbol="wifi"></g><text y="32">Router</text></g>
+       <g id="boardPos" class="handle" tabindex="0" role="button" aria-label="Move ESP32 using arrow keys"><circle r="16"/><g data-symbol="chip"></g><text y="32">ESP32</text></g>
+      </svg>
+      <div class="caption">Drag the devices to match your room. Placement guide only.</div>
+     </div>
+    </div>
+    <div class="readout"><div class="state"><span class="stateIcon"><i id="stateIcon" data-icon="wave"></i></span><div><h3 id="motion" role="status">Connecting</h3><span id="detail">Waiting for the sensor</span></div></div>
+    <div class="score"><span>Activity score</span><div><strong id="score">—</strong><small> / 100</small></div></div></div>
+   </article>
+   <div class="telemetry">
+    <article class="card chart">
+     <div class="row"><h2><i data-icon="wave"></i>Signal activity</h2>
+      <div class="seg" id="ranges" role="group" aria-label="Time range">
+       <button data-range="60" aria-pressed="true">1m</button>
+       <button data-range="300" aria-pressed="false">5m</button>
+       <button data-range="900" aria-pressed="false">15m</button>
+      </div>
+     </div>
+     <div class="legend"><span><b></b>Activity</span><span><b></b>Threshold <span id="threshold"></span></span></div>
+     <div id="graph"><canvas id="trace" aria-label="Signal activity and detection threshold over time"></canvas><output id="tooltip" hidden></output></div>
+    </article>
+    <div class="metrics">
+     <article class="card metric"><h2><i data-icon="wifi"></i>Wi-Fi signal</h2><div class="num"><strong id="rssi">—</strong> dBm</div><canvas id="sigChart" aria-label="Signal strength history"></canvas></article>
+     <article class="card metric purple"><h2><i data-icon="pulse"></i>Sample rate</h2><div class="num"><strong id="rate">—</strong> Hz</div><canvas id="rateChart" aria-label="CSI sampling rate history"></canvas></article>
+    </div>
+   </div>
+  </div>
+  <div class="card insights" id="insights">
+   <a href="#training"><span><i data-icon="learn"></i>Motion pattern <i data-icon="arrow"></i></span><strong id="patternName">—</strong><small id="patternHint">Waiting for samples</small></a>
+   <a href="#events"><span><i data-icon="history"></i>Last motion</span><strong id="lastMovement">—</strong><small id="holdHint">Waiting for samples</small></a>
+   <button id="sceneInfo"><span><i data-icon="changed"></i>Room baseline</span><strong id="sceneName">—</strong><small id="sceneHint">Waiting for samples</small></button>
+   <a href="#settings"><span><i data-icon="pulse"></i>Sample quality</span><strong id="qualityName">—</strong><small id="qualityHint">Waiting for samples</small></a>
+  </div>
+  <article class="card recent">
+   <div class="row"><h2><i data-icon="history"></i>Recent events</h2><a href="#events" class="textLink">View all <i data-icon="arrow"></i></a></div>
+   <div id="latest"></div>
+  </article>
+ </section>
+ <section id="training" hidden>
+  <div class="heading"><div><h1>Motion training</h1><p>Teach this ESP32 how a walk and a moving object affect this room’s Wi-Fi.</p></div><button class="btn" id="resetExamples"><i data-icon="refresh"></i>Clear examples</button></div>
+  <div id="trainingNotice" role="status" hidden></div>
+  <article class="card lesson">
+   <div class="lessonMeter" id="trainingRing"><div><strong id="trainNumber">0/6</strong><span id="trainUnit">examples</span></div></div>
+   <div class="lessonText"><h2 id="trainTitle" role="status">Ready to learn</h2><p id="trainHint"></p><div class="trainingHealth"><span id="trainQuality"></span><span id="trainBands"></span><span id="trainMatch"></span></div></div>
+   <button id="cancelTraining" class="btn" hidden>Cancel recording</button>
+  </article>
+  <div class="config trainingCards">
+   <article class="card padded example">
+    <div class="row"><span class="stateIcon"><i data-icon="person"></i></span><span class="exampleCount" id="humanCount"></span></div>
+    <h2>Human movement</h2><p>Walk once across the space between the router and board at a normal pace. Stop and stay still for the rest of the recording.</p>
+    <div class="slots" id="humanSlots"></div><button class="btn primary" id="trainHuman"><i data-icon="record"></i>Record a walk</button>
+   </article>
+   <article class="card padded example object">
+    <div class="row"><span class="stateIcon"><i data-icon="changed"></i></span><span class="exampleCount" id="objectCount"></span></div>
+    <h2>Object movement</h2><p>Repeat one action, such as swinging a door. Keep your body out of the signal path and let the object settle before the recording ends.</p>
+    <div class="slots" id="objectSlots"></div><button class="btn primary" id="trainObject"><i data-icon="record"></i>Record an object</button>
+   </article>
+  </div>
+  <article class="card padded howto"><h2><i data-icon="help"></i>How to get useful matches</h2>
+    <p>Calibrate an empty room first. Leave your phone still, select a recording and wait for the three-second countdown. Perform the action once during the eight-second window. Record at least three examples of each activity.</p>
+    <p>Compare a fresh walk and a fresh object movement on the Overview page. Similar patterns stay unclassified. A match means movement resembled your examples. One Wi-Fi link cannot verify who or what moved. If you relocate the board or router, clear the examples and retrain.</p>
+    <p>Only numerical summaries are saved on the board. Each group holds six examples. Recording another replaces the oldest in that group.</p>
+  </article>
+ </section>
+ <section id="events" hidden>
+  <div class="heading"><div><h1>Event log</h1><p id="logInfo"></p></div><button id="export" class="btn"><i data-icon="download"></i>Export CSV</button></div>
+  <div class="card totals"><div><small>Motion events</small><strong id="totalMotions">—</strong></div><div><small>Time in motion</small><strong id="totalTime">—</strong></div><div><small>Scene changes</small><strong id="totalChanges">—</strong></div><div><small>Device uptime</small><strong id="sessionTime">—</strong></div></div>
+  <article class="card padded">
+   <div class="row logHead"><h2><i data-icon="history"></i>Detection history</h2>
+    <select id="filter" aria-label="Filter events"><option value="all">All events</option><option value="motion">Motion detected</option><option value="human">Walking matches</option><option value="object">Object matches</option><option value="idle">Motion stopped</option><option value="changed">Scene changed</option><option value="restored">Baseline restored</option><option value="system">System events</option></select>
+   </div>
+   <div id="eventRows"></div>
+   <div class="row pager" id="pager"><button class="btn" id="prev">Previous</button><span id="pageCount"></span><button class="btn" id="next">Next</button></div>
+  </article>
+ </section>
+ <section id="settings" hidden>
+  <div class="heading"><div><h1>Settings</h1><p>Adjust detection for this room.</p></div></div>
+  <div class="config">
+   <form class="card padded" id="settingsForm">
+    <h2><i data-icon="tune"></i>Detection</h2>
+    <label for="sense">Sensitivity<output id="senseValue"></output></label>
+    <input id="sense" type="range" min="1" max="100">
+    <p>Higher sensitivity picks up smaller changes and may trigger more false alarms.</p>
+    <label for="hold">Presence hold<output id="holdValue"></output></label>
+    <input id="hold" type="range" min="5" max="120" step="1">
+    <p>How long to indicate recent movement after motion stops. A still person may go undetected.</p>
+    <div class="actions"><button type="button" class="btn" id="defaults">Use defaults</button><button class="btn primary" id="save">Save changes</button></div>
+   </form>
+   <article class="card padded"><h2><i data-icon="chip"></i>Device information</h2><dl id="deviceData"></dl><button class="btn" id="setup"><i data-icon="plug"></i>Wi-Fi setup</button></article>
+   <form id="ledForm" class="card padded" hidden>
+    <div class="row"><h2><i data-icon="sun"></i>Heatmap LED</h2><span class="ledReadout"><span class="ledDot"></span><span id="ledValue">—</span></span></div>
+    <p>Color follows the six most active frequency bands. Purple pulses during calibration, amber pulses when samples are missing.</p>
+    <div class="colorKey"><b id="ledMark"></b></div><div class="caption"><span>Quiet</span><span>Moderate</span><span>Strong</span></div>
+    <label for="ledBrightness">Brightness<output id="brightnessValue"></output></label>
+    <input id="ledBrightness" type="range" min="0" max="100" step="1" value="25">
+    <label for="ledPin">Onboard LED pin</label>
+    <select id="ledPin"><option value="48">GPIO 48</option><option value="38">GPIO 38</option></select>
+    <p>Try the other pin if the LED stays dark. Save before testing. Set brightness to zero to switch it off.</p>
+    <div class="actions"><button type="button" class="btn" id="testLed">Test RGB</button><button class="btn primary" id="saveLed">Save LED</button></div>
+   </form>
+   <article class="card padded diagnostics"><h2><i data-icon="pulse"></i>Signal diagnostics</h2>
+    <div class="bands" id="liveBands" aria-label="24 Wi-Fi frequency bands"></div>
+    <div class="caption"><span>Band 1</span><span id="bandCount"></span><span>24</span></div>
+    <dl id="signalData"></dl><p id="signalTip"></p>
+   </article>
+  </div>
+ </section>
+ <section id="wifi" hidden>
+  <div class="heading"><div><h1>Wi-Fi setup</h1><p>Connect the ESP32 to a 2.4 GHz network.</p></div></div>
+  <div class="config">
+   <article class="card padded setupCard">
+    <h2><i data-icon="wifi"></i>Device hotspot</h2>
+    <p id="wifiDescription">Start a temporary open network to change which router the ESP32 uses. The current network stays saved until the new connection succeeds.</p>
+    <div id="apSteps" hidden><span>Join this open network</span><strong id="apName">Lolisoft Radar</strong>
+     <p>Use your phone’s Wi-Fi settings. Choose <b>Stay connected</b> if prompted. The setup page should open automatically. If it doesn’t, go to <b>http://192.168.4.1/</b> while connected to the hotspot.</p>
+    </div>
+    <div class="actions"><button id="hotspot" class="btn primary"><i data-icon="wifi"></i>Start setup hotspot</button><button id="stopHotspot" class="btn" hidden>Stop hotspot</button></div>
+    <p class="safety"><i data-icon="shield"></i>Use the open hotspot in a private place. Wi-Fi setup uses unencrypted HTTP.</p>
+   </article>
+   <article class="card padded setupCard"><h2><i data-icon="chip"></i>First connection</h2>
+    <p>A new board starts its own <b>Lolisoft Radar-XXXX</b> network automatically. Join it, pick your home Wi-Fi and enter the password. The ESP32 will show its new dashboard address.</p>
+    <h2><i data-icon="target"></i>Can’t reach the dashboard?</h2>
+    <p>With the ESP32 running, hold <b>BOOT</b> for 4 seconds to open setup again. You can also use <b>Set up Wi-Fi.cmd</b> over USB to keep credentials off the open network.</p>
+   </article>
+  </div>
+ </section>
+ <section id="portal" hidden>
+  <div class="joinIntro"><div class="stateIcon"><i data-icon="wifi"></i></div><h1>Connect to Wi-Fi</h1><p id="apLabel">Lolisoft WiFi Radar</p></div>
+  <article class="card padded">
+   <form id="joinForm" autocomplete="off">
+    <div class="row"><label for="network">2.4 GHz network</label><button type="button" class="textLink" id="rescan"><i data-icon="refresh"></i>Rescan</button></div>
+    <select id="network" required><option value="">Scanning nearby networks…</option></select>
+    <div id="manualBlock" hidden><label for="manualName">Network name</label><input id="manualName" type="text" maxlength="32" autocapitalize="off" spellcheck="false" placeholder="Enter the exact Wi-Fi name"><label class="inline"><input type="checkbox" id="unsecured"> This network has no password</label></div>
+    <div id="keyBlock"><label for="wifiKey">Wi-Fi password</label>
+     <div class="pass"><input type="password" id="wifiKey" autocomplete="new-password" maxlength="63" autocapitalize="off" spellcheck="false" placeholder="Enter your Wi-Fi password" required><button type="button" id="reveal">Show</button></div>
+    </div>
+    <div class="safety"><i data-icon="shield"></i><span>This setup hotspot is open. Nearby devices could intercept your password. For a private connection, use USB setup.</span></div>
+    <button class="btn primary" id="joinWifi">Connect ESP32 <i data-icon="arrow"></i></button>
+   </form>
+   <div id="joined" hidden><span class="stateIcon"><i data-icon="check"></i></span><h2>Wi-Fi connected</h2><p>Reconnect your phone or computer to the same network. Open the dashboard at the address below.</p>
+    <a id="openLive" class="btn primary">Open dashboard</a><p>The setup hotspot will close automatically.</p>
+   </div>
+   <p role="status" id="joinStatus"></p>
+  </article>
+ </section>
+ <footer><span><i data-icon="shield"></i>Local processing</span><span id="source"></span></footer>
+</main>
+<dialog id="modal" aria-labelledby="modalTitle">
+ <div class="row"><h2 id="modalTitle"></h2><button class="iconBtn" id="dismiss" aria-label="Close"><i data-icon="close"></i></button></div>
+ <div id="content"></div>
+ <div class="actions"><button id="cancel" class="btn">Cancel</button><button class="btn primary" id="confirm"></button></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<script src="insights.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

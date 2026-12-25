@@ -1,0 +1,325 @@
+#include "radar.h"
+#include "portal.h"
+#include "radar_led.h"
+
+#include <inttypes.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <string.h>
+#include <strings.h>
+
+#include "cJSON.h"
+#include "esp_app_desc.h"
+#include "esp_http_server.h"
+#include "esp_timer.h"
+#include "sdkconfig.h"
+
+#if CONFIG_IDF_TARGET_ESP32S3
+#define BOARD_NAME "ESP32-S3"
+#else
+#define BOARD_NAME "ESP32"
+#endif
+
+#define MAX_CLIENTS 6
+
+extern const unsigned char dashboard_start[] asm("_binary_dashboard_html_gz_start");
+extern const unsigned char dashboard_end[] asm("_binary_dashboard_html_gz_end");
+
+// Both request handlers and queued work run on the same HTTP server task.
+static httpd_handle_t server;
+static atomic_bool send_pending;
+static char json[6144];
+static trace_point_t trace_copy[RADAR_TRACE_SIZE];
+static char settings_action, training_action, led_action;
+
+static size_t render_status(void)
+{
+    radar_status_t s;
+    radar_snapshot(&s);
+    portal_status_t setup;
+    portal_status(&setup);
+    const detector_reading_t *r = &s.reading;
+    size_t written = 0;
+    // All interpolated strings are internal constants or a formatted IPv4 address.
+#define APPEND(...) do {                                                      \
+        int n = snprintf(json + written, sizeof(json) - written, __VA_ARGS__); \
+        if (n < 0 || (size_t)n >= sizeof(json) - written) return 0;            \
+        written += n;                                                         \
+    } while (0)
+    APPEND("{\"uptime\":%" PRIu64 ",\"state\":\"%s\",\"progress\":%u,"
+           "\"activity\":%u,\"threshold\":%u,\"sensitivity\":%u,\"hold\":%u,"
+           "\"presence\":%s,\"rssi\":%d,\"pps\":%u,\"channel\":%u,"
+           "\"board\":\"" BOARD_NAME "\",\"ip\":\"%s\",\"hotspot\":\"%s\",\"bins\":[",
+           s.uptime, s.state, r->progress, r->activity, r->threshold, s.sensitivity,
+           s.hold, r->presence ? "true" : "false", s.rssi, (unsigned)(r->rate_hz + 0.5f),
+           s.channel, s.ip, setup.active ? setup.ssid : "");
+    for (unsigned i = 0; i < DETECTOR_BANDS; ++i) {
+        APPEND("%s%u", i ? "," : "", r->bands[i]);
+    }
+    const pattern_status_t *p = &s.training;
+    radar_led_status_t led = radar_led_status();
+    const activity_log_t *l = &s.log;
+    APPEND("],\"version\":\"%s\",\"session\":%" PRIu32 ",\"quality\":%u,\"unstable\":%s,"
+           "\"activeBands\":%u,\"sceneScore\":%u,\"sceneChanged\":%s,\"calibrationSamples\":%u,"
+           "\"accepted\":%" PRIu32 ",\"skipped\":%" PRIu32 ",",
+           esp_app_get_description()->version, s.session, r->quality,
+           r->unstable ? "true":"false", r->active_bands, r->scene_score,
+           r->changed ? "true":"false", r->calibration_samples, s.accepted, s.skipped);
+    APPEND("\"stats\":{\"motions\":%" PRIu32 ",\"changes\":%" PRIu32
+           ",\"motionMs\":%" PRIu64 ",\"activeMs\":%" PRIu64 ",\"lastMotion\":",
+           l->motion_count, l->change_count, l->motion_ms, l->active_ms);
+    if (l->has_motion) { APPEND("%" PRIu64, l->last_motion_ms); }
+    else { APPEND("null"); }
+    APPEND("},\"led\":{\"supported\":%s,\"ok\":%s,\"testing\":%s,\"mode\":\"%s\","
+           "\"pin\":%u,\"brightness\":%u,\"heat\":%u,\"red\":%u,\"green\":%u,\"blue\":%u},",
+           led.supported ? "true":"false", led.ok ? "true":"false", led.testing ? "true":"false",
+           led.mode ? led.mode : "unavailable", led.pin, led.brightness, led.heat, led.red, led.green, led.blue);
+    APPEND("\"training\":{\"human\":%u,\"object\":%u,\"ready\":%s,\"mismatch\":%s,"
+           "\"result\":\"%s\",\"target\":\"%s\",\"progress\":%u,\"prepMs\":%u,"
+           "\"match\":\"%s\",\"similarity\":%u},\"events\":[",
+           p->human_count, p->object_count, p->ready ? "true":"false", s.mismatch ? "true":"false",
+           p->result ? p->result : "idle", pattern_label_name(p->target), p->progress, s.prep_ms,
+           pattern_label_name(p->match), p->similarity);
+    for (unsigned i = 0; i < l->event_count; ++i) {
+        activity_event_t e = l->events[i];
+        APPEND("%s{\"id\":%" PRIu32 ",\"at\":%" PRIu64 ",\"type\":\"%s\",\"peak\":%u,"
+               "\"duration\":%" PRIu64 ",\"match\":\"%s\",\"interrupted\":%s}",
+               i ? "," : "", e.id, e.at, e.type, e.peak, e.duration_ms,
+               e.match ? e.match : "unknown", e.interrupted ? "true":"false");
+    }
+    APPEND("]}");
+#undef APPEND
+    return written;
+}
+
+static esp_err_t dashboard_get(httpd_req_t *req)
+{
+    if (portal_request(req) && !radar_same_origin(req))
+        return portal_not_found(req, HTTPD_404_NOT_FOUND);
+    httpd_resp_set_type(req, "text/html; charset=utf-8");
+    httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
+    httpd_resp_set_hdr(req, "X-Frame-Options", "DENY");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_send(req, (const char *)dashboard_start, dashboard_end - dashboard_start);
+}
+
+static esp_err_t status_get(httpd_req_t *req)
+{
+    if (portal_request(req) || !radar_same_origin(req)) return httpd_resp_send_404(req);
+    size_t len = render_status();
+    if (!len) return httpd_resp_send_500(req);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_send(req, json, len);
+}
+
+// Prefill the first minute on page load. Invalid measurements use -1 for
+// activity and 0 for RSSI, so clients can draw a gap instead of false quiet.
+static esp_err_t history_get(httpd_req_t *req)
+{
+    if (portal_request(req) || !radar_same_origin(req)) return httpd_resp_send_404(req);
+    uint32_t session;
+    unsigned count = radar_trace(trace_copy, &session);
+    size_t written = snprintf(json, sizeof(json), "{\"session\":%" PRIu32 ",\"points\":[", session);
+    for (unsigned i = 0; i < count; ++i) {
+        const trace_point_t t = trace_copy[i];
+        int n = snprintf(json + written, sizeof(json) - written,
+                         "%s[%" PRIu64 ",%d,%d,%u]", i ? "," : "", t.at, t.activity, t.rssi, t.pps);
+        if (n < 0 || (size_t)n + 2 >= sizeof(json) - written) return httpd_resp_send_500(req);
+        written += n;
+    }
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    // Send parallel rows from the same atomic snapshot. Reuse the status
+    // buffer between chunks without holding the detector lock during I/O.
+    if (httpd_resp_send_chunk(req, json, written) != ESP_OK) return ESP_FAIL;
+    written = snprintf(json, sizeof(json), "],\"heat\":[");
+    for (unsigned i = 0; i < count; ++i) {
+        if (written + DETECTOR_BANDS * 4 + 8 >= sizeof(json)) {
+            if (httpd_resp_send_chunk(req, json, written) != ESP_OK) return ESP_FAIL;
+            written = 0;
+        }
+        if (i) json[written++] = ',';
+        if (trace_copy[i].activity < 0) {
+            memcpy(json + written, "null", 4);
+            written += 4;
+            continue;
+        }
+        json[written++] = '[';
+        for (unsigned j = 0; j < DETECTOR_BANDS; ++j) {
+            int n = snprintf(json + written, sizeof(json) - written, "%s%u",
+                             j ? "," : "", trace_copy[i].bands[j]);
+            if (n < 0 || n > 4) return ESP_FAIL;
+            written += n;
+        }
+        json[written++] = ']';
+    }
+    memcpy(json + written, "]}", 2);
+    if (httpd_resp_send_chunk(req, json, written + 2) != ESP_OK) return ESP_FAIL;
+    return httpd_resp_send_chunk(req, NULL, 0);
+}
+
+// Browser clients must use the device's IP or mDNS name, with matching Origin.
+// Non-browser clients can omit Origin. This is a local-network API, not auth.
+bool radar_same_origin(httpd_req_t *req)
+{
+    char host[64], origin[80], expected[80];
+    if (httpd_req_get_hdr_value_str(req, "Host", host, sizeof(host)) != ESP_OK) return false;
+    snprintf(expected, sizeof(expected), "http://%s", host);
+    if (httpd_req_get_hdr_value_len(req, "Origin") &&
+        (httpd_req_get_hdr_value_str(req, "Origin", origin, sizeof(origin)) != ESP_OK ||
+         strcasecmp(origin, expected))) return false;
+    char *port = strchr(host, ':');
+    if (port) {
+        if (strcmp(port, ":80")) return false;
+        *port = '\0';
+    }
+    if (portal_request(req)) return !strcmp(host, "192.168.4.1");
+    radar_status_t s;
+    radar_snapshot(&s);
+    return !strcasecmp(host, RADAR_HOST ".local") || !strcasecmp(host, RADAR_HOST) ||
+           (s.ip[0] && !strcmp(host, s.ip));
+}
+
+static bool integer_in_range(cJSON *item, int min, int max)
+{
+    return cJSON_IsNumber(item) && item->valuedouble == item->valueint &&
+           item->valueint >= min && item->valueint <= max;
+}
+
+static esp_err_t post(httpd_req_t *req)
+{
+    if (portal_request(req) || !radar_same_origin(req)) {
+        httpd_resp_set_status(req, "403 Forbidden");
+        httpd_resp_sendstr(req, "Use the device address");
+        return ESP_FAIL;
+    }
+    char type[64], body[128];
+    if (httpd_req_get_hdr_value_str(req, "Content-Type", type, sizeof(type)) != ESP_OK ||
+        strncasecmp(type, "application/json", 16) || (type[16] && type[16] != ';') ||
+        req->content_len < 2 || req->content_len >= sizeof(body)) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Expected a small JSON object");
+        return ESP_FAIL;
+    }
+    size_t offset = 0;
+    while (offset < req->content_len) {
+        int got = httpd_req_recv(req, body + offset, req->content_len - offset);
+        if (got <= 0) return ESP_FAIL;
+        offset += got;
+    }
+    body[offset] = 0;
+    // All supported commands use flat objects. Reject nesting before parsing.
+    char *first = strchr(body, '{');
+    if (!first || strchr(first + 1, '{') || strchr(body, '[') || strchr(body, '\\') || strlen(body) != offset) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid JSON object");
+    }
+    cJSON *root = cJSON_ParseWithOpts(body, NULL, true);
+    bool valid = cJSON_IsObject(root);
+    esp_err_t saved = ESP_OK;
+    if (req->user_ctx == &led_action) {
+        cJSON *test = cJSON_GetObjectItemCaseSensitive(root, "test");
+        cJSON *pin = cJSON_GetObjectItemCaseSensitive(root, "pin");
+        cJSON *brightness = cJSON_GetObjectItemCaseSensitive(root, "brightness");
+        if (test) {
+            valid = valid && cJSON_IsTrue(test) && cJSON_GetArraySize(root) == 1;
+            if (valid) saved = radar_led_test();
+        } else {
+            valid = valid && cJSON_GetArraySize(root) == 2 && integer_in_range(brightness, 0, 100) &&
+                    (integer_in_range(pin, 38, 38) || integer_in_range(pin, 48, 48));
+            if (valid) saved = radar_led_configure(pin->valueint, brightness->valueint);
+        }
+    } else if (req->user_ctx == &training_action) {
+        const char *action = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(root, "action"));
+        valid = valid && cJSON_GetArraySize(root) == 1 && action &&
+                (!strcmp(action, "human") || !strcmp(action, "object") ||
+                 !strcmp(action, "cancel") || !strcmp(action, "reset"));
+        if (valid) saved = radar_train(action);
+    } else if (req->user_ctx == &settings_action) {
+        cJSON *sensitivity = cJSON_GetObjectItemCaseSensitive(root, "sensitivity");
+        cJSON *hold = cJSON_GetObjectItemCaseSensitive(root, "hold");
+        valid = valid && cJSON_GetArraySize(root) == 2 &&
+                integer_in_range(sensitivity, 1, 100) && integer_in_range(hold, 5, 120);
+        if (valid) saved = radar_save_settings(sensitivity->valueint, hold->valueint);
+    } else {
+        valid = valid && !root->child;
+        if (valid) radar_calibrate();
+    }
+    cJSON_Delete(root);
+    if (!valid) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid command");
+    if (saved == ESP_ERR_INVALID_STATE || saved == ESP_ERR_NOT_SUPPORTED) {
+        httpd_resp_set_status(req, "409 Conflict");
+        httpd_resp_set_type(req, "application/json");
+        return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"Action unavailable\"}");
+    }
+    if (saved != ESP_OK) return httpd_resp_send_500(req);
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_sendstr(req, "{\"ok\":true}");
+}
+
+static esp_err_t websocket(httpd_req_t *req)
+{
+    // The stream only sends telemetry. Control frames are handled by HTTPD.
+    if (req->method == HTTP_GET && !portal_request(req) && radar_same_origin(req) &&
+        httpd_ws_get_fd_info(server, httpd_req_to_sockfd(req)) == HTTPD_WS_CLIENT_WEBSOCKET)
+        return ESP_OK;
+    return ESP_FAIL;
+}
+
+static void publish(void *arg)
+{
+    size_t count = MAX_CLIENTS;
+    int clients[MAX_CLIENTS];
+    httpd_ws_frame_t frame = {.type = HTTPD_WS_TYPE_TEXT, .payload = (uint8_t *)json};
+    if (httpd_get_client_list(server, &count, clients) == ESP_OK) {
+        for (size_t i = 0; i < count; ++i) {
+            int fd = clients[i];
+            if (httpd_ws_get_fd_info(server, fd) != HTTPD_WS_CLIENT_WEBSOCKET) continue;
+            if (!frame.len) frame.len = render_status();
+            if (frame.len && httpd_ws_send_frame_async(server, fd, &frame) != ESP_OK) {
+                httpd_sess_trigger_close(server, fd);
+            }
+        }
+    }
+    atomic_store(&send_pending, false);
+}
+
+static void schedule_publish(void *arg)
+{
+    if (!atomic_exchange(&send_pending, true) &&
+        httpd_queue_work(server, publish, NULL) != ESP_OK) atomic_store(&send_pending, false);
+}
+
+void radar_http_start(void)
+{
+    httpd_config_t config = HTTPD_DEFAULT_CONFIG();
+    config.stack_size = 9216;
+    config.max_open_sockets = MAX_CLIENTS;
+    config.max_uri_handlers = 14;
+    config.lru_purge_enable = true;
+    config.send_wait_timeout = 2;
+    config.recv_wait_timeout = 3;
+    ESP_ERROR_CHECK(httpd_start(&server, &config));
+    const httpd_uri_t routes[] = {
+        {.uri = "/", .method = HTTP_GET, .handler = dashboard_get},
+        {.uri = "/api/status", .method = HTTP_GET, .handler = status_get},
+        {.uri = "/api/history", .method = HTTP_GET, .handler = history_get},
+        {.uri = "/api/settings", .method = HTTP_POST, .handler = post, .user_ctx = (void *)&settings_action},
+        {.uri = "/api/train", .method = HTTP_POST, .handler = post, .user_ctx = (void *)&training_action},
+        {.uri = "/api/led", .method = HTTP_POST, .handler = post, .user_ctx = &led_action},
+        {.uri = "/api/calibrate", .method = HTTP_POST, .handler = post},
+        {.uri = "/ws", .method = HTTP_GET, .handler = websocket, .is_websocket = true},
+        {.uri = "/api/setup/status", .method = HTTP_GET, .handler = portal_status_get},
+        {.uri = "/api/setup/scan", .method = HTTP_GET, .handler = portal_scan_get},
+        {.uri = "/api/setup/wifi", .method = HTTP_POST, .handler = portal_wifi_post},
+        {.uri = "/api/setup/start", .method = HTTP_POST, .handler = portal_start_post},
+        {.uri = "/api/setup/stop", .method = HTTP_POST, .handler = portal_stop_post},
+    };
+    for (size_t i = 0; i < sizeof(routes) / sizeof(*routes); ++i) {
+        ESP_ERROR_CHECK(httpd_register_uri_handler(server, &routes[i]));
+    }
+    ESP_ERROR_CHECK(httpd_register_err_handler(server, HTTPD_404_NOT_FOUND, portal_not_found));
+    esp_timer_handle_t ticker;
+    esp_timer_create_args_t timer = {.callback = schedule_publish, .name = "stream"};
+    ESP_ERROR_CHECK(esp_timer_create(&timer, &ticker));
+    ESP_ERROR_CHECK(esp_timer_start_periodic(ticker, 250000));
+}

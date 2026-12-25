@@ -1,0 +1,38 @@
+# Preparing a release
+
+Use a fresh Git checkout at a path without spaces and a clean ESP-IDF v5.5 toolchain. A release must have no `firmware/src/secrets.h`. Never distribute a private build, an NVS image or a device flash dump. The packaging script checks the files and application metadata, but cannot prove that arbitrary binaries contain no credentials.
+
+## 1. Prepare and test
+
+- Set `firmware/version.txt` to the new semantic version, update the README asset names and write `docs/releases/vX.Y.Z.md`. The app descriptor and dashboard API both use this version.
+- Review third-party notices when dependencies change. Keep screenshots synthetic. Review the staged diff and commit the source.
+- Run the checks in the README and wait for CI when available. Run `python tools/pack.py` before the dashboard tests. The CI jobs build both chips and exercise the detector, event log, pattern matcher, USB setup and browser flows.
+
+## 2. Build from the repository root
+
+Use a separate SDK configuration and build directory for each chip. Run the following in an activated ESP-IDF shell. If Python 3 is named `python3`, use that command instead of `python`.
+
+```sh
+python tools/pack.py
+cd firmware
+idf.py -B build-esp32s3 -D IDF_TARGET=esp32s3 -D SDKCONFIG=sdkconfig.esp32s3 build
+idf.py -B build-esp32 -D IDF_TARGET=esp32 -D SDKCONFIG=sdkconfig.esp32 build
+cd ..
+python tools/release.py --esp32s3 firmware/build-esp32s3 --esp32 firmware/build-esp32
+```
+
+The packaging step expects a clean, committed checkout. It checks each build's project directory, version, chip, flash settings, image digest and dashboard. Only the bootloader, partition table and application for each target go into the installer. To check a single build, use `python tools/release.py --check-only --esp32s3 firmware/build-esp32s3`.
+
+Verify both checksums from `dist/vX.Y.Z/` with `sha256sum -c SHA256SUMS.txt`, or compare them with `Get-FileHash` in PowerShell. Extract the ZIP to an empty folder and check the installer and offline preview. Record which targets were actually tested on hardware. On a test board, confirm calibration, sample flow, motion, LED operation, Wi-Fi setup and reconnect. Use `uv run tools/check_device.py http://radar.local/` to check the live interfaces.
+
+## 3. Stage a draft on GitHub
+
+After reviewing the intended repository and visibility, push the reviewed commit and its annotated tag. The version must match `firmware/version.txt`. Skip tag creation if the correct tag already exists. The following example assumes a configured `origin` and an authenticated GitHub CLI.
+
+```sh
+git tag -a v2.0.0 -m "Lolisoft WiFi Radar v2.0.0"
+git push origin main refs/tags/v2.0.0
+gh release create v2.0.0 --draft --verify-tag --title "Lolisoft WiFi Radar v2.0.0" --notes-file docs/releases/v2.0.0.md dist/v2.0.0/lolisoft-wifi-radar-v2.0.0.zip dist/v2.0.0/lolisoft-wifi-radar-v2.0.0-demo.html dist/v2.0.0/SHA256SUMS.txt
+```
+
+Review the assets, target commit, notes and hardware limitations in the draft before publishing. See the [GitHub CLI release command](https://cli.github.com/manual/gh_release_create) for the draft and tag options.
