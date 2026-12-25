@@ -13,6 +13,8 @@ import time
 from urllib.parse import urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
 
+SUPPORTED_BOARDS = {"ESP32", "ESP32-S2", "ESP32-S3", "ESP32-C3", "ESP32-C6"}
+
 
 def check(condition, message):
     if not condition:
@@ -125,7 +127,7 @@ def validate_history(raw, session):
 def validate_system(raw, status):
     system = json.loads(raw)
     check(isinstance(system, dict), "Invalid system response")
-    check(system["board"] in ("ESP32-S3", "ESP32") and
+    check(system["board"] in SUPPORTED_BOARDS and
           integer(system["session"], 0, 2**32 - 1) and
           all(system[key] == status[key] for key in ("board", "version", "session")),
           "System and status identity differ")
@@ -200,7 +202,7 @@ def validate(raw):
     check(sample["state"] in {"no_signal", "calibrating", "idle", "motion", "changed"},
           "Unknown detector state")
     check(type(sample["presence"]) is bool, "Invalid presence flag")
-    check(sample["board"] in {"ESP32-S3", "ESP32"}, "Unknown board")
+    check(sample["board"] in SUPPORTED_BOARDS, "Unknown board")
     for key, low, high in [
         ("progress", 0, 100), ("activity", 0, 100), ("threshold", 0, 100),
         ("sensitivity", 1, 100), ("hold", 5, 120), ("rssi", -128, 0),

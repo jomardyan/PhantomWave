@@ -17,8 +17,8 @@ window.RadarGuide = [
     sections: [
       ['Join the board', 'On your phone, join the open Lolisoft Radar-XXXX network. Stay connected without internet. Open the sign-in prompt or visit http://192.168.4.1/'],
       ['Choose a network', 'Select your router or Enter network manually. Type the password and tap Connect ESP32. Note the IP address, rejoin your home Wi-Fi and open http://radar.local/ or the board IP.'],
-      ['Reopen setup', 'Choose Start setup hotspot under Wi-Fi, or hold BOOT for four seconds after startup. On a configured board the hotspot times out after five minutes.'],
-      ['Keep credentials private', 'Setup uses plain HTTP on an open hotspot. Use it in private or run Set up Wi-Fi.cmd on Windows via the COM port. Keep the dashboard off the public internet.']
+      ['Reopen setup', 'Choose Start setup hotspot under Wi-Fi, or hold BOOT for four seconds after startup. BOOT uses GPIO9 on C3 and C6, GPIO0 on ESP32, S2 and S3. On a configured board the hotspot times out after five minutes.'],
+      ['Keep credentials private', 'Setup uses plain HTTP on an open hotspot. Use it in private or run Set up Wi-Fi.cmd on Windows via a USB-to-UART bridge on UART0. Keep the dashboard off the public internet.']
     ]
   },
   {
@@ -43,6 +43,7 @@ window.RadarGuide = [
     id: 'system', group: 'Device', title: 'System monitor', route: '#system',
     intro: 'Check how the ESP32 is running. This page polls the device about once a second while visible. Pause holds the display and stops polling.',
     sections: [
+      ['Identify your board', 'Check the chip and firmware version here before updating. ESP32-S2, C3 and C6 have one CPU trace. Standard ESP32 and S3 builds show two. Only the S3 build drives the heatmap LED.'],
       ['Compare CPU load', 'Each line shows the estimated share of time a core spends outside its idle task. The total is the average across cores. Use the chart to inspect up to 15 minutes. A gap over six seconds starts a new measurement window.'],
       ['Read task activity', 'The busiest FreeRTOS tasks are ranked against one full core. Timing is approximate. Idle and short-lived tasks can be absent, so the list may not add up to the total.'],
       ['Check memory and storage', 'Minimum free is the low point for internal heap since boot. The largest block is the biggest single allocation available. The app partition is only part of the configured flash. NVS counts storage entries.'],
@@ -167,7 +168,7 @@ window.RadarGuide = [
     id: 'troubleshooting', group: 'Support', title: 'Troubleshoot the signal', route: '#settings',
     intro: 'Check power and Wi-Fi first. If radar.local fails, open the board IP from a device on the same network.',
     sections: [
-      ['No CSI signal', 'Open Signal diagnostics. Gaps over 1.2 seconds or fewer than four samples per second can mean lost signal. Check that the router answers ping and keep the board within range. Let calibration finish on recovery.'],
+      ['No CSI signal', 'Open Signal diagnostics. Gaps over 1.2 seconds or fewer than four samples per second can mean lost signal. Check that the router answers ping and keep the board within range. The experimental ESP32-C6 build needs 802.11n replies on a 20 MHz channel. Let calibration finish on recovery.'],
       ['Recording disabled', 'End any game or recording. Wait for quality to reach 60. If the access point or channel changed, restore it or clear the affected examples and retrain. Clear both libraries removes gestures and environmental examples together.']
     ]
   },

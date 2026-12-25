@@ -1,4 +1,4 @@
-"""Validate two fresh ESP-IDF builds and assemble local GitHub release assets.
+"""Validate ESP-IDF builds and assemble local GitHub release assets for five chips.
 
 Run from a clean Git checkout without secrets.h. This script never flashes or
 publishes. See docs/RELEASING.md for build and verification instructions.
@@ -12,11 +12,15 @@ import re
 import subprocess
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-from pack import render, root
+if __package__:
+    from .pack import render, root
+    from .targets import TARGETS, target_manifest, verify_images
+else:
+    from pack import render, root
+    from targets import TARGETS, target_manifest, verify_images
 
 VERSION = (root / "firmware/version.txt").read_text().strip()
 NAME = f"lolisoft-wifi-radar-v{VERSION}"
-TARGETS = {"esp32s3": (9, "0x0", "80m"), "esp32": (0, "0x1000", "40m")}
 
 
 def require(condition, message):
@@ -34,31 +38,25 @@ def manifest(files):
 
 def check_build(chip, directory, page):
     """Check IDF flash layout, application metadata, and the actual embedded UI."""
-    chip_id, boot_offset, speed = TARGETS[chip]
+    metadata = target_manifest(chip, VERSION)
     args = json.loads((directory / "flasher_args.json").read_bytes())
     require(args["extra_esptool_args"]["chip"] == chip, f"Wrong target for {chip}")
-    offsets = {boot_offset: "bootloader/bootloader.bin", "0x8000": "partition_table/partition-table.bin",
-               "0x10000": "lolisoft_radar.bin"}
+    paths = {"bootloader.bin": "bootloader/bootloader.bin",
+             "partition-table.bin": "partition_table/partition-table.bin",
+             "lolisoft_radar.bin": "lolisoft_radar.bin"}
+    offsets = {offset: paths[name] for offset, name in metadata["flash_files"].items()}
     require(args["flash_files"] == offsets, f"Unexpected {chip} image set or flash offsets")
-    require(args["flash_settings"] == {"flash_mode": "dio", "flash_size": "4MB", "flash_freq": speed},
-            f"Wrong flash settings for {chip}")
-    files = {Path(name).name: (directory / name).read_bytes() for name in offsets.values()}
-    for name in ("bootloader.bin", "lolisoft_radar.bin"):
-        image = files[name]
-        require(len(image) > 176 and image[0] == 0xE9 and int.from_bytes(image[12:14], "little") == chip_id,
-                f"{chip}/{name} is not a valid image for this target")
-        if image[23] == 1:
-            require(hashlib.sha256(image[:-32]).digest() == image[-32:], f"Bad image hash for {chip}/{name}")
-    require(files["partition-table.bin"][:2] == b"\xaa\x50", f"Missing {chip} partition table")
+    require(args["flash_settings"] == metadata["flash_settings"], f"Wrong flash settings for {chip}")
+    files = {name: (directory / path).read_bytes() for name, path in paths.items()}
+    require(verify_images(chip, files) == VERSION, f"Wrong application version for {chip}")
     app = files["lolisoft_radar.bin"]
-    require(app[48:80].rstrip(b"\0") == VERSION.encode() and app[80:112].rstrip(b"\0") == b"lolisoft_radar",
-            f"Wrong project or version for {chip}")
     sdk = app[144:176].rstrip(b"\0").decode()
     require(sdk.startswith("v5.5") and "dirty" not in sdk, f"Unexpected ESP-IDF build: {sdk}")
     embedded = (root / "firmware/src/dashboard.html.gz").read_bytes()
     require(gzip.decompress(embedded) == page and embedded in app, f"Stale {chip} dashboard")
     # The bundle intentionally contains only the bootloader, partition table and app.
     # No flash dump or provisioned NVS partition is ever read.
+    files["manifest.json"] = (json.dumps(metadata, indent=2) + "\n").encode()
     print(f"{chip} v{VERSION}, ESP-IDF {sdk}, {len(app):,} app bytes verified")
     return files
 
@@ -80,12 +78,13 @@ def sources():
                 f"Check tracked file before distribution: {name}")
         result[name] = path.read_bytes()
     for key in ("LICENSE", "docs/THIRD_PARTY.md", "dashboard/FONT-LICENSE.txt",
-                "tools/flash.py", f"docs/releases/v{VERSION}.md"):
+                "tools/flash.py", "tools/targets.py", f"docs/releases/v{VERSION}.md"):
         require(key in result, f"Release file missing: {key}")
     return result
 
 
 def package(directories, page):
+    require(directories.keys() == TARGETS.keys(), "Provide builds for all five release targets")
     content = sources()
     content["WiFi Radar.html"] = page
     content["firmware/src/dashboard.html.gz"] = (root / "firmware/src/dashboard.html.gz").read_bytes()
@@ -127,15 +126,16 @@ def package(directories, page):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--esp32s3", type=Path, help="ESP32-S3 build directory")
-    parser.add_argument("--esp32", type=Path, help="Classic ESP32 build directory")
-    parser.add_argument("--check-only", action="store_true", help="Validate one or both builds without packaging")
+    for chip in TARGETS:
+        parser.add_argument("--" + chip, type=Path, help=f"{chip} build directory")
+    parser.add_argument("--check-only", action="store_true", help="Validate selected builds without packaging")
     args = parser.parse_args()
     require(re.fullmatch(r"\d+\.\d+\.\d+", VERSION), "Invalid firmware/version.txt")
     require(not (root / "firmware/src/secrets.h").exists(), "Remove private settings from the release checkout")
     dirs = {chip: value for chip in TARGETS if (value := getattr(args, chip))}
     if not dirs or (not args.check_only and len(dirs) != len(TARGETS)):
-        parser.error("Provide --esp32s3 and --esp32, or use --check-only with a single target")
+        flags = ", ".join("--" + chip for chip in TARGETS)
+        parser.error(f"Provide all build directories ({flags}), or use --check-only with one or more")
     page = render()
     if args.check_only:
         for chip, directory in dirs.items():

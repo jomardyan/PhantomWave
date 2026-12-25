@@ -15,7 +15,7 @@ Use the board’s LAN address in your client. For example, run `curl http://rada
 | `POST /api/train` | Send `{"action":"human"}` or `{"action":"object"}` to begin the countdown. Use `{"action":"cancel"}` to stop an attempt or `{"action":"reset"}` to erase both groups. Monitor `training.result` for the outcome. |
 | `POST /api/stealth` | Send `{"level":2}` for standard, 1 for easy, 3 for expert or 0 to stop. A five-second countdown precedes a 20-second round. |
 | `POST /api/signatures` | Send `{"action":"record","slot":1,"name":"Double wave"}`. Use slots 1–3 for gestures or 4–6 for disturbances. Also accepts `{"action":"cancel"}`, `{"action":"clear","slot":1}` or `{"action":"reset"}` to clear both libraries. |
-| `POST /api/led` | Send `{"pin":48,"brightness":25}` to save the pin (38 or 48) and brightness (0–100), or `{"test":true}` to start the RGB test. |
+| `POST /api/led` | ESP32-S3 only. Send `{"pin":48,"brightness":25}` to save the pin (38 or 48) and brightness (0–100), or `{"test":true}` to start the RGB test. |
 | `POST /api/setup/start`, `POST /api/setup/stop` | Send `{}` on the normal LAN to open or close setup. |
 | `GET /api/setup/status`, `GET /api/setup/scan`, `POST /api/setup/wifi` | Available only through the setup hotspot. The Wi-Fi form submits an SSID and password as JSON. |
 
@@ -23,8 +23,11 @@ POST requests require `Content-Type: application/json`. Browser requests and Web
 
 ## Snapshot fields for `/api/status` and `/ws`
 
+The [five firmware targets](GUIDE.md#board-compatibility) share this API. Check `board` for the chip family and `led.supported` before offering RGB controls. Only the ESP32-S3 firmware drives a WS2812-style LED. The flag indicates firmware support. Check the physical LED and pin separately.
+
 | Fields | Interpretation |
 | --- | --- |
+| `board` | `ESP32`, `ESP32-S2`, `ESP32-S3`, `ESP32-C3` or `ESP32-C6`. The system endpoint uses the same names. |
 | `state`, `presence`, `sceneChanged`, `sceneScore` | State is `calibrating`, `no_signal`, `motion`, `changed` or `idle`. Check the separate scene flag even during motion. Presence is the recent-motion timer. |
 | `quality`, `unstable`, `pps`, `activeBands`, `bins`, `calibrationSamples`, `accepted`, `skipped` | Link diagnostics, active band count, 24 band values, calibration progress in samples and frame counters. |
 | `stats` | `motions` and `changes` count starts. `motionMs` includes the current `activeMs`. Subtract `lastMotion` from `uptime` for the age in ms. It is null until first motion. |
@@ -45,17 +48,17 @@ Use `curl http://radar.local/api/system` to request a JSON snapshot. The [System
 
 | JSON fields | Interpretation |
 | --- | --- |
-| `board`, `revision`, `cores`, `mhz` | Chip model, chip revision, core count and CPU clock in MHz. |
+| `board`, `revision`, `cores`, `mhz` | Chip model, chip revision, active FreeRTOS core count and CPU clock in MHz. |
 | `version`, `idf`, `reset` | Firmware version, ESP-IDF version and most recent reset cause. |
 | `uptime`, `session` | Milliseconds since boot and boot session identifier. Start a fresh series when the session changes. |
 | `dieC` | Chip die temperature in °C or `null` when unavailable. |
-| `flashBytes`, `configuredBytes` | Physical flash capacity and firmware-configured capacity in bytes. |
-| `appBytes`, `partitionBytes` | Running application size and its partition capacity in bytes. |
+| `flashBytes`, `configuredBytes` | Physical and firmware-configured capacities in bytes. A larger flash chip can use the 4 MiB layout. `flashBytes` can be `null` if probing fails. |
+| `appBytes`, `partitionBytes` | Running application size and partition capacity in bytes. `appBytes` can be `null` if image metadata is unavailable. |
 | `heap` | Internal 8-bit heap in bytes. `total` and `free` are current sizes, `minimum` is the lowest free value since boot and `largest` is the largest available contiguous block. |
 | `psram` | External memory `total` and `free` in bytes, or `null` if unavailable. |
 | `nvs` | Nonvolatile storage entries `used` and `total`, or `null` if unavailable. |
 | `taskCount`, `windowMs` | Task count and elapsed time in milliseconds used to estimate CPU activity. |
-| `cpu` | Array indexed by core. Each value estimates non-idle time as a percentage, with `null` for unavailable readings. |
+| `cpu` | Array indexed by core. Use `cores` for the count. Each value estimates non-idle time as a percentage, with `null` for unavailable readings. |
 | `tasks` | Up to six busy FreeRTOS tasks, excluding idle tasks. Each object has `name` and `cpu`. A value of 100 means one full core. |
 
 The first request and any request after a gap longer than six seconds establish a new CPU baseline. Read again after about one second for an estimate. Builds without runtime statistics can keep returning unavailable values. Preserve `null` as missing data.

@@ -10,6 +10,9 @@ def render():
     font = base64.b64encode((web / "dm-sans.woff2").read_bytes()).decode()
     license = (web / "FONT-LICENSE.txt").read_text(encoding="utf-8")
     page = (web / "index.html").read_text(encoding="utf-8")
+    version = (root / "firmware/version.txt").read_text().strip()
+    page = page.replace('<meta name="radar-version" content="demo">',
+                        f'<meta name="radar-version" content="{version}">')
     css = (web / "style.css").read_text(encoding="utf-8")
     page = page.replace('<link rel="stylesheet" href="style.css">',
                         '<style>/* ' + license + ' */\n' + css.replace("dm-sans.woff2", "data:font/woff2;base64," + font) + '</style>')

@@ -1,8 +1,8 @@
 # Lolisoft WiFi Radar — ESP32 Wi-Fi CSI Motion Detection
 
-Build a **camera-free motion sensor** with one ESP32 or ESP32-S3 and your existing 2.4 GHz router. Lolisoft WiFi Radar uses Wi-Fi Channel State Information (CSI) to detect movement, measure lasting changes in a room and display activity in a local web dashboard.
+Build a **camera-free motion sensor** with one [ESP32 board](#compatible-esp32-boards) and your existing 2.4 GHz router. Lolisoft WiFi Radar uses Wi-Fi Channel State Information (CSI) to detect movement, measure lasting changes in a room and display activity in a local web dashboard.
 
-[Quick start](#quick-start) · [Field guide](#offline-field-guide) · [Signal Lab](#signal-lab) · [Heatmap and placement](#wi-fi-csi-heatmap-and-router-placement) · [Motion training](#train-the-sensor-to-compare-walking-and-object-movement) · [System](#esp32-system-monitor) · [Home Assistant](#home-assistant-mqtt-and-local-api) · [Release notes](docs/releases/v3.2.0.md) · [MIT license](LICENSE)
+[Quick start](#quick-start) · [Field guide](#offline-field-guide) · [Signal Lab](#signal-lab) · [Heatmap and placement](#wi-fi-csi-heatmap-and-router-placement) · [Motion training](#train-the-sensor-to-compare-walking-and-object-movement) · [System](#esp32-system-monitor) · [Home Assistant](#home-assistant-mqtt-and-local-api) · [Release notes](docs/releases/v3.3.0.md) · [MIT license](LICENSE)
 
 ![Lolisoft WiFi Radar dashboard showing a motion event, signal activity above the threshold, a walking match and Wi-Fi sample quality](docs/dashboard.png)
 
@@ -10,33 +10,32 @@ Build a **camera-free motion sensor** with one ESP32 or ESP32-S3 and your existi
 
 ## Quick start
 
-**Try the dashboard without hardware.** From a Git checkout, run `python tools/pack.py` and open `WiFi Radar.html` in a browser. Choose **Lab** to explore the ten experiments with simulated signals. Use **?** for the offline guide. The standalone preview in a packaged release is `lolisoft-wifi-radar-v3.2.0-demo.html`.
+**Try the dashboard without hardware.** From a Git checkout, run `python tools/pack.py` and open `WiFi Radar.html` in a browser. Choose **Lab** to explore the ten experiments with simulated signals. Use **?** for the offline guide. The standalone preview in a packaged release is `lolisoft-wifi-radar-v3.3.0-demo.html`.
 
-**Build the sensor.** You need a board with at least 4 MB of flash, a USB data cable and a 2.4 GHz Wi-Fi network. For consistent sampling, the gateway should answer pings. Once configured, the board runs without a PC, cloud service or internet connection.
+### Compatible ESP32 boards
 
-| Board | Firmware target | Validation |
+Use a board with **at least 4 MiB of standard DIO flash**, a USB data cable and a **2.4 GHz router that answers pings**. Once configured, the board runs without a PC, cloud service or internet connection.
+
+| Chip | Firmware target (`--chip`) | Verification |
 | --- | --- | --- |
-| ESP32-S3, including WROOM-1 development boards | `esp32s3` | Motion sensing, dashboard and onboard RGB LED tested on hardware |
-| Classic ESP32, including WROOM-32 development boards | `esp32` | Firmware build verified. No physical board test or onboard RGB control |
+| ESP32-S3, including WROOM-1 | `esp32s3` | Tested on hardware, including motion sensing, dashboard and onboard RGB |
+| Dual-core ESP32, including WROOM-32 | `esp32` | Built and image checked |
+| ESP32-S2 | `esp32s2` | Built and image checked |
+| ESP32-C3 | `esp32c3` | Built and image checked |
+| ESP32-C6 | `esp32c6` | Experimental build verified. Requires 802.11n HT20 frames |
+
+Hardware testing so far covers the ESP32-S3 only. Its firmware drives an onboard WS2812-style RGB LED on GPIO48 or GPIO38. All five targets use the same dashboard. See [board compatibility](docs/GUIDE.md#board-compatibility) for the ESP32-C6 caveat and unsupported chips.
 
 ### Flash the ESP32 firmware
 
-1. Check [GitHub Releases](https://github.com/jomardyan/PhantomWave/releases) for **`lolisoft-wifi-radar-v3.2.0.zip`** with both firmware builds. If the named ZIP is unavailable or you downloaded a source archive, follow the [source build instructions](#rebuild-from-source).
-2. Compare the ZIP’s SHA-256 hash with `SHA256SUMS.txt` and extract it. On Windows, use `Get-FileHash .\lolisoft-wifi-radar-v3.2.0.zip -Algorithm SHA256`.
+1. Check [GitHub Releases](https://github.com/jomardyan/PhantomWave/releases) for **`lolisoft-wifi-radar-v3.3.0.zip`** with all five firmware builds. If the named ZIP is unavailable or you downloaded a source archive, follow the [source build instructions](#rebuild-from-source).
+2. Compare the ZIP’s SHA-256 hash with `SHA256SUMS.txt` and extract it. On Windows, use `Get-FileHash .\lolisoft-wifi-radar-v3.3.0.zip -Algorithm SHA256`.
 3. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and connect the board. On dual-port ESP32-S3 boards, use **COM** or **UART**. Back up anything you need first. Flashing replaces the bootloader, partition table and application.
 
-From the extracted folder, run **only the command for your chip**. Replace `COM3` with your serial port.
-
-**ESP32-S3**
+From the extracted folder, provide the exact `--chip` value from the [board table](#compatible-esp32-boards) and your serial port. This example uses an ESP32-S3 on `COM3`.
 
 ```sh
 uv run --with esptool==5.7.0 tools/flash.py --chip esp32s3 --port COM3
-```
-
-**Classic ESP32**
-
-```sh
-uv run --with esptool==5.7.0 tools/flash.py --chip esp32 --port COM3
 ```
 
 ### Connect with a phone
@@ -45,7 +44,7 @@ uv run --with esptool==5.7.0 tools/flash.py --chip esp32 --port COM3
 2. Choose your 2.4 GHz network, enter its password and tap **Connect ESP32**. Save the address shown on the success screen.
 3. Rejoin your home Wi-Fi and open [radar.local](http://radar.local/) or the saved IP address.
 
-**Use a trusted network.** The setup hotspot is open and sends the password over unencrypted HTTP. Use a private location or [set up Wi-Fi over USB](docs/GUIDE.md#change-networks-or-recover-access). Keep the dashboard and API on a trusted LAN. They have no login. Use the sensor only with occupants’ consent.
+**Use a trusted network.** The setup hotspot is open and sends the password over unencrypted HTTP. Use a private location. Boards with a USB-to-UART bridge on UART0 can also [set up Wi-Fi over USB](docs/GUIDE.md#change-networks-or-recover-access). Keep the dashboard and API on a trusted LAN. They have no login. Use the sensor only with occupants’ consent.
 
 <p align="center">
   <img src="docs/wifi-setup.png" width="205" alt="Phone connected to the ESP32 setup hotspot with a sample 2.4 GHz network selected">
@@ -147,7 +146,7 @@ Choose **Wi-Fi → Start setup hotspot**. If the previous router is unavailable,
 
 ## Rebuild from source
 
-Use ESP-IDF 5.5 and a checkout path without spaces. The first build downloads Espressif mDNS 1.8.2. Replace `esp32s3` with `esp32` for a classic board.
+Use ESP-IDF 5.5 and a checkout path without spaces. The first build downloads Espressif mDNS 1.8.2. Replace `esp32s3` with the [target for your chip](#compatible-esp32-boards) and `COM3` with your port.
 
 ```sh
 python tools/pack.py
@@ -157,6 +156,6 @@ idf.py build
 idf.py -p COM3 flash monitor
 ```
 
-The [PlatformIO configuration](firmware/platformio.ini) also defines both targets. Keep `firmware/src/secrets.h` and any binaries built with private credentials out of public releases.
+The [PlatformIO configuration](firmware/platformio.ini) provides optional environments for all five targets. This build path is unverified. Keep `firmware/src/secrets.h` and any binaries built with private credentials out of public releases.
 
 [Setup and calibration guide](docs/GUIDE.md) · [Tests and release checklist](docs/RELEASING.md) · [MIT license](LICENSE) · [Third-party notices](docs/THIRD_PARTY.md)

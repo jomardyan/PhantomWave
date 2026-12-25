@@ -16,11 +16,7 @@
 #include "esp_timer.h"
 #include "sdkconfig.h"
 
-#if CONFIG_IDF_TARGET_ESP32S3
-#define BOARD_NAME "ESP32-S3"
-#else
-#define BOARD_NAME "ESP32"
-#endif
+#include "radar_target.h"
 
 #define MAX_CLIENTS 6
 
@@ -52,7 +48,7 @@ static size_t render_status(void)
     APPEND("{\"uptime\":%" PRIu64 ",\"state\":\"%s\",\"progress\":%u,"
            "\"activity\":%u,\"threshold\":%u,\"sensitivity\":%u,\"hold\":%u,"
            "\"presence\":%s,\"rssi\":%d,\"pps\":%u,\"channel\":%u,"
-           "\"board\":\"" BOARD_NAME "\",\"ip\":\"%s\",\"hotspot\":\"%s\",\"bins\":[",
+           "\"board\":\"" RADAR_BOARD "\",\"ip\":\"%s\",\"hotspot\":\"%s\",\"bins\":[",
            s.uptime, s.state, r->progress, r->activity, r->threshold, s.sensitivity,
            s.hold, r->presence ? "true" : "false", s.rssi, (unsigned)(r->rate_hz + 0.5f),
            s.channel, s.ip, setup.active ? setup.ssid : "");

@@ -1,6 +1,24 @@
 # Wi-Fi Radar setup and calibration guide
 
-[Install the firmware](../README.md#flash-the-esp32-firmware) · [Connect with a phone](../README.md#connect-with-a-phone) · [Field guide](#use-the-field-guide) · [System](#read-the-system-monitor) · [Signal Lab](#signal-lab) · [Local API](API.md)
+[Board compatibility](#board-compatibility) · [Install the firmware](../README.md#flash-the-esp32-firmware) · [Connect with a phone](../README.md#connect-with-a-phone) · [Field guide](#use-the-field-guide) · [System](#read-the-system-monitor) · [Signal Lab](#signal-lab) · [Local API](API.md)
+
+## Board compatibility
+
+Match the chip marking to the [firmware target](../README.md#compatible-esp32-boards). Each build needs at least **4 MiB of standard DIO flash** and a **2.4 GHz router that answers pings**. Hardware testing so far covers ESP32-S3. Check sampling and calibration on your board before training.
+
+| Chip | Installer option | BOOT pin | Onboard RGB control |
+| --- | --- | --- | --- |
+| ESP32 (dual-core) | `--chip esp32` | GPIO0 | No |
+| ESP32-S2 | `--chip esp32s2` | GPIO0 | No |
+| ESP32-S3 | `--chip esp32s3` | GPIO0 | WS2812 on GPIO48 or GPIO38 |
+| ESP32-C3 | `--chip esp32c3` | GPIO9 | No |
+| ESP32-C6 | `--chip esp32c6` | GPIO9 | No |
+
+The classic ESP32 image expects two cores. Single-core variants such as ESP32-SOLO-1 need a custom build. The S2, C3 and C6 images are built for one core. The prebuilt images use DIO flash at 40 MHz for classic ESP32 and 80 MHz for the other four chips. Check the module specifications before flashing.
+
+**ESP32-C6 is experimental.** The firmware limits the station to 802.11b/g/n on a 20 MHz channel. It processes only [802.11n HT20 training fields](https://github.com/espressif/esp-idf/blob/v5.5/components/esp_wifi/include/esp_wifi_he_types.h#L60-L66) and skips legacy and Wi-Fi 6 HE frames. Enable 802.11n on your 2.4 GHz router and check **Settings → Signal diagnostics** for a steady sample rate. A successful connection alone cannot confirm CSI capture. After calibration, walk across the link and check the activity trace.
+
+The project follows [ESP-IDF 5.5’s stable targets](https://github.com/espressif/esp-idf/blob/v5.5/tools/idf_py_actions/constants.py#L32-L33) and its [Wi-Fi CSI capability check](https://github.com/espressif/esp-idf/blob/v5.5/components/esp_wifi/Kconfig#L144-L146). ESP32-C2, ESP32-H2 and ESP32-P4 lack the required CSI support in this SDK. ESP32-C5 and ESP32-C61 are preview targets in 5.5. This project also excludes ESP8266.
 
 ## Use the Field guide
 
@@ -13,8 +31,9 @@ The ESP32 dashboard and the standalone demo include searchable help. Search runs
 ## Change networks or recover access
 
 - From the live dashboard, use **Wi-Fi → Start setup hotspot**. The dashboard shows its exact name and a button to stop it. A configured board closes the hotspot automatically after five minutes.
-- If the previous router is unavailable, power up normally, wait a few seconds and hold **BOOT** (GPIO0) for four seconds. Release it and join the setup network. Holding BOOT during reset can enter the chip's download mode instead.
-- To provision over USB on Windows, install Python 3 with Tk and run `py -3 -m pip install pyserial`. Connect the USB-to-UART port and double-click **Set up Wi-Fi.cmd**. Select your port and click **Check status** for the current address. Saving a secured network over USB writes directly to flash and reboots the ESP32.
+- If the previous router is unavailable, power up normally, wait a few seconds and hold **BOOT** for four seconds. The firmware reads GPIO9 on ESP32-C3 and ESP32-C6, or GPIO0 on the other three targets. Release the button and join the setup network. Holding BOOT during reset can enter the chip’s download mode.
+- **Optional USB provisioning** uses UART0 at 115200 baud through a USB-to-UART bridge. On dual-port boards, use **COM** or **UART**. If your board has only native USB, use the [setup hotspot](../README.md#connect-with-a-phone) for credentials.
+- For the Windows USB tool, install Python 3 with Tk and run `py -3 -m pip install pyserial`. Connect the USB-to-UART port and double-click **Set up Wi-Fi.cmd**. Select your port and click **Check status** for the current address. Saving a secured network over USB writes directly to flash and reboots the ESP32.
 - A configured board automatically retries its saved network. Reflashing these release files preserves the NVS partition, including network details and tuning.
 
 ### Privacy and access
@@ -47,10 +66,10 @@ Open **System** in the top navigation or visit [radar.local/#system](http://rada
 | Reading | How to interpret it |
 | --- | --- |
 | CPU and tasks | Each core shows the estimated percentage of time spent outside its FreeRTOS idle task. The dashboard averages the core loads. A task using 100% occupies one core. The list shows up to six busy tasks and excludes idle tasks. |
-| Temperature | On supported ESP32-S3 boards the sensor reads the chip die in °C. Workload can warm the chip above room temperature. |
+| Temperature | When available, the sensor reads the chip die in °C. Workload can warm the chip above room temperature. |
 | Internal heap | Compare free memory with the total available for byte allocations. The minimum shows the low point since boot. The largest free block shows how much can fit in a single allocation. |
 | PSRAM | External RAM appears separately when enabled. The physical board may contain PSRAM even when the firmware leaves it disabled. |
-| Flash | Compare physical capacity with the size configured by the firmware. Compare the running app with its partition to see how much room that image has. |
+| Flash | The firmware uses a 4 MiB layout, so a board with more flash can show a larger physical capacity. Compare the running app with its partition to see how much room that image has. |
 | NVS | When available, used and total entries describe space for saved settings and training data. |
 | Board and boot | Check the chip, revision, core count, CPU clock, firmware and ESP-IDF versions. A short uptime and the last reset cause can help explain a gap in monitoring. |
 
@@ -80,7 +99,7 @@ The CSV field `pattern_match` uses `human` for a walking match, `object` for a t
 
 ## Use the ESP32-S3 heatmap LED
 
-In **Settings → Heatmap LED**, choose the onboard RGB LED pin and brightness, then select **Save LED**. These settings survive a restart. The default is **GPIO48 at 25%**. Espressif documents GPIO48 on the original DevKitC-1 and GPIO38 on v1.1 in its [ESP32-S3-DevKitC-1 revision guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html). Other boards can differ. Check the board schematic for a compatible WS2812-style LED. The classic ESP32 build disables this feature.
+Only the ESP32-S3 build drives a compatible WS2812-style RGB LED. In **Settings → Heatmap LED**, choose the pin and brightness, then select **Save LED**. These settings survive a restart. The default is **GPIO48 at 25%**. Espressif documents GPIO48 on the original DevKitC-1 and GPIO38 on v1.1 in its [ESP32-S3-DevKitC-1 revision guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html). Check the schematic for your board revision. Other targets display the heatmap in the dashboard.
 
 - **Test RGB** cycles red, green and blue for 1.5 seconds each. Verify the colors on the board. The dashboard can report a successful transmission even if the pin is wrong. If the LED stays dark, check the board revision and save the correct pin before retesting.
 - **Blue → teal → green → amber → red** shows the smoothed average of the six most active bands, from quiet to strong. This can differ from the overall motion score.
@@ -173,7 +192,9 @@ Lower total activity and a lower peak earn up to 1,000 points. The browser keeps
 
 ## How the ESP32 processes Wi-Fi CSI
 
-The ESP32 requests ping replies from its gateway about 20 times per second. It filters radio frames for the associated access point, queues the HT20 legacy training field, and computes normalized amplitudes from 48 usable carriers. Neighboring pairs form 24 bands. The algorithm discards DC, edge carriers and potentially invalid first bytes. It uses a median filter, compensates for shared gain changes and excludes the two largest band deviations when comparing fast and slow averages against the calibrated noise floor.
+The ESP32 requests ping replies from its gateway about 20 times per second and filters radio frames for the associated access point. On a 20 MHz channel, the ESP32, ESP32-S2, ESP32-S3 and ESP32-C3 builds use the legacy long training field (L-LTF). The experimental ESP32-C6 build uses the high-throughput long training field (HT-LTF) from HT20 frames only.
+
+The detector computes normalized amplitudes from 48 usable carriers. Neighboring pairs form 24 bands. The algorithm discards DC, edge carriers and potentially invalid first bytes. It uses a median filter, compensates for shared gain changes and excludes the two largest band deviations when comparing fast and slow averages against the calibrated noise floor.
 
 Motion requires at least three active bands and three samples above threshold spanning at least 120 ms. It releases after 700 ms of lower activity. A separate comparison with the calibrated baseline measures lasting changes. A gap over 300 ms resets the motion filters. A gap over 1.2 seconds or a rate below 4 Hz triggers fresh calibration on recovery. Do not rely on this experimental sensor for safety or security decisions.
 

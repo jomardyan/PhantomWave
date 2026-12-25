@@ -24,7 +24,7 @@ jobs:
       - name: Test detector, recognition, event logging and Signal Lab
         shell: bash
         run: |
-          for module in detector pattern activity_log signatures lab cpu_meter; do
+          for module in detector pattern activity_log signatures lab cpu_meter csi_format; do
             cc -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src \
               "tests/${module}_test.c" "firmware/src/${module}.c" -lm \
               -o "$RUNNER_TEMP/${module}_test"
@@ -60,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [esp32s3, esp32]
+        target: [esp32s3, esp32, esp32s2, esp32c3, esp32c6]
     steps:
       - uses: actions/checkout@v6
         with:

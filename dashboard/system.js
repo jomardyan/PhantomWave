@@ -47,7 +47,7 @@ window.SystemView=(()=>{
     const tasks=['httpd','radar_sensor','wifi','tiT','radar_led','esp_timer'].map((name,i)=>({
       name,cpu:+((s.cpu[0]+s.cpu[1])*[.32,.21,.17,.12,.08,.04][i]).toFixed(1)
     }));
-    return {board:'ESP32-S3',version:'3.2.0',revision:2,cores:2,mhz:160,idf:'v5.5',reset:'Power on',
+    return {board:'ESP32-S3',version:document.querySelector('meta[name="radar-version"]').content,revision:2,cores:2,mhz:160,idf:'v5.5',reset:'Power on',
       flashBytes:16777216,configuredBytes:4194304,appBytes:1020144,partitionBytes:3145728,
       nvs:{used:68,total:630},psram:null,taskCount:17,windowMs:1000,session:'demo',tasks,
       heap:{free:s.free,total:297984,minimum:124700,largest:94208},cpu:s.cpu,dieC:s.dieC,uptime:at};

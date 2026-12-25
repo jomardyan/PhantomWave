@@ -1,4 +1,5 @@
 #include "device_info.h"
+#include "radar_target.h"
 
 #include <inttypes.h>
 #include <math.h>
@@ -151,8 +152,8 @@ int device_info_json(char *buf, size_t capacity)
         "\"appBytes\":%s,\"partitionBytes\":%" PRIu32 ","
         "\"heap\":{\"total\":%zu,\"free\":%zu,\"minimum\":%zu,\"largest\":%zu},"
         "\"psram\":%s,\"nvs\":%s",
-        device.chip.model == CHIP_ESP32S3 ? "ESP32-S3" : "ESP32",
-        (unsigned)device.chip.revision, (unsigned)device.chip.cores, CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ,
+        RADAR_BOARD,
+        (unsigned)device.chip.revision, (unsigned)CONFIG_FREERTOS_NUMBER_OF_CORES, CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ,
         device.version, device.idf, device.reset, die,
         device.flash[0] ? device.flash : "null", device.configured,
         device.image[0] ? device.image : "null", device.partition,

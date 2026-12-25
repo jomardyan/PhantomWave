@@ -94,8 +94,10 @@ def check_mock(page, errors):
     def system():
         warmup = phase == "warmup"
         cpu = [None, None] if warmup else [20, 10] if phase == "active" else [30, 20]
+        if phase == "single":
+            cpu = [37]
         return dict(
-            **identity, uptime=uptime(), revision=3, cores=2, mhz=240, idf="v5.5",
+            **identity, uptime=uptime(), revision=3, cores=len(cpu), mhz=160, idf="v5.5",
             reset="Power on", dieC=None, flashBytes=4194304, configuredBytes=4194304,
             appBytes=1270000, partitionBytes=3000000, psram=None,
             heap=dict(total=310000, free=135000, minimum=100000, largest=80000),
@@ -162,6 +164,15 @@ def check_mock(page, errors):
     phase = "recovered"
     expect(loc("#sysAverage")).to_have_text("25.0%", timeout=12000)
     expect(loc("#sysStatus")).not_to_contain_text(re.compile("retry", re.I))
+    phase = "single"
+    identity.update(board="ESP32-C3", version="3.3.0", session=12346)
+    page.reload()
+    expect(loc("#sysChip")).to_have_text("ESP32-C3")
+    expect(loc("#sysClock")).to_contain_text("1 core · 160 MHz")
+    expect(loc("#sysAverage")).to_have_text("37.0%")
+    expect(loc("#sysSecond")).to_be_hidden()
+    assert download_report(page)["snapshot"]["cpu"] == [37]
+    check_layout(page)
     page.evaluate("location.hash='overview'")
     expect(loc("#overview")).to_be_visible()
     expect(loc("#system")).to_be_hidden()

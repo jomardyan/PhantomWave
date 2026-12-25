@@ -49,7 +49,7 @@ static float magnitude(const int8_t *iq, unsigned bin)
     return sqrtf((float)(im * im + re * re));
 }
 
-/* The ESP32 and ESP32-S3 HT20 LLTF is ordered 0..31, -32..-1.
+/* The radio adapter supplies 20 MHz carriers ordered 0..31, -32..-1.
  * Pair adjacent carriers -25..-2 and +2..+25, excluding DC, edge carriers
  * and the possibly corrupt first word even on packets that report it valid.
  * Ignore absolute phase. Trim both tails of the per-frame mean to limit

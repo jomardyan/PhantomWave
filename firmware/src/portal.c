@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "driver/gpio.h"
+#include "radar_target.h"
 #include "esp_event.h"
 #include "esp_log.h"
 #include "esp_mac.h"
@@ -245,7 +246,7 @@ static void worker(void *arg)
         xSemaphoreTake(lock, portMAX_DELAY);
         if (have) handle_event(&event);
         uint64_t now = ms();
-        if (gpio_get_level(GPIO_NUM_0)) {
+        if (gpio_get_level(RADAR_BOOT_PIN)) {
             pressed_at = 0;
             triggered = false;
         } else if (!pressed_at) pressed_at = now;
@@ -275,7 +276,7 @@ void portal_init(void)
     events = xQueueCreate(12, sizeof(event_t));
     ESP_ERROR_CHECK(lock && events ? ESP_OK : ESP_ERR_NO_MEM);
     gpio_config_t boot = {
-        .pin_bit_mask = 1ULL << GPIO_NUM_0, .mode = GPIO_MODE_INPUT,
+        .pin_bit_mask = 1ULL << RADAR_BOOT_PIN, .mode = GPIO_MODE_INPUT,
         .pull_up_en = GPIO_PULLUP_ENABLE, .intr_type = GPIO_INTR_DISABLE,
     };
     ESP_ERROR_CHECK(gpio_config(&boot));

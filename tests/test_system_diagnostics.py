@@ -37,9 +37,17 @@ class SystemTests(unittest.TestCase):
         self.validate(cpu=[0, 0], tasks=[])
 
     def test_unsupported_features_and_single_core(self):
-        self.status["board"] = self.sample["board"] = "ESP32"
-        self.validate(cores=1, cpu=[None], windowMs=0, taskCount=0, tasks=[],
-                      flashBytes=None, appBytes=None, dieC=None, psram=None, nvs=None)
+        for chip in ("ESP32", "ESP32-S2", "ESP32-C3", "ESP32-C6"):
+            with self.subTest(chip=chip):
+                self.status["board"] = self.sample["board"] = chip
+                self.validate(cores=1, cpu=[None], windowMs=0, taskCount=0, tasks=[],
+                              flashBytes=None, appBytes=None, dieC=None, psram=None, nvs=None)
+                self.validate(cores=1, cpu=[25], tasks=[], psram=None)
+
+    def test_reject_unknown_board(self):
+        self.status["board"] = self.sample["board"] = "ESP32-H2"
+        with self.assertRaises(ValueError):
+            self.validate()
 
     def test_identity_and_chip_fields(self):
         for key, value in (("session", 124), ("board", "ESP32"), ("version", "3.2.1"),

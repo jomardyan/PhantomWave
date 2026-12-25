@@ -3,6 +3,7 @@
 #include "portal.h"
 #include "radar_mqtt.h"
 #include "radar_led.h"
+#include "csi_format.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -55,7 +56,7 @@ static uint32_t gesture_serial;
 static uint8_t gesture_slot;
 
 typedef struct {
-    int8_t iq[128];
+    int8_t iq[CSI_IQ_BYTES];
     int8_t rssi;
     bool invalid_word;
     uint32_t ms, generation;
@@ -76,7 +77,15 @@ static uint64_t now_ms(void)
 static void on_csi(void *ctx, wifi_csi_info_t *info)
 {
     sample_t s;
-    if (!info || !info->buf || info->len < sizeof(s.iq) || info->rx_ctrl.cwb) return;
+    if (!info || !info->buf || info->rx_ctrl.rx_state != 0) return;
+#if CONFIG_IDF_TARGET_ESP32C6
+    if (info->rx_ctrl.cur_bb_format != RX_BB_FORMAT_HT ||
+        !csi_ht20_valid(info->rx_ctrl.he_siga1, info->len)) return;
+    const bool dc_centered = true;
+#else
+    if (info->len < sizeof(s.iq) || info->rx_ctrl.cwb) return;
+    const bool dc_centered = false;
+#endif
     s.ms = (uint32_t)now_ms();
     portENTER_CRITICAL(&radio_lock);
     bool accept = linked && s.ms - last_queued >= 20 &&
@@ -87,7 +96,7 @@ static void on_csi(void *ctx, wifi_csi_info_t *info)
     if (!accept) return;
     s.rssi = info->rx_ctrl.rssi;
     s.invalid_word = info->first_word_invalid;
-    memcpy(s.iq, info->buf, sizeof(s.iq));
+    csi_copy_iq(s.iq, info->buf, dc_centered);
     if (xQueueSend(samples, &s, 0) != pdTRUE) {
         portENTER_CRITICAL(&radio_lock);
         queue_drops++;
@@ -567,12 +576,21 @@ void app_main(void)
     }
     ESP_ERROR_CHECK(esp_wifi_start());
     ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
+#if CONFIG_IDF_TARGET_ESP32C6
+    // Keep probes on HT20. HE and legacy frames have different pilot layouts.
+    ESP_ERROR_CHECK(esp_wifi_set_protocol(WIFI_IF_STA,
+                    WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G | WIFI_PROTOCOL_11N));
+#endif
     ESP_ERROR_CHECK(esp_wifi_set_bandwidth(WIFI_IF_STA, WIFI_BW_HT20));
+#if CONFIG_IDF_TARGET_ESP32C6
+    wifi_csi_config_t csi = {.enable = true, .acquire_csi_ht20 = true};
+#else
     // Across legacy and HT frames, use the same 64 complex LLTF bins.
     wifi_csi_config_t csi = {
         .lltf_en = true, .htltf_en = false, .stbc_htltf2_en = false,
         .ltf_merge_en = false, .channel_filter_en = true, .manu_scale = false,
     };
+#endif
     ESP_ERROR_CHECK(esp_wifi_set_csi_config(&csi));
     ESP_ERROR_CHECK(esp_wifi_set_csi_rx_cb(on_csi, NULL));
     ESP_ERROR_CHECK(esp_wifi_set_csi(true));

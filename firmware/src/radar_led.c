@@ -272,7 +272,7 @@ radar_led_status_t radar_led_status(void)
 }
 
 #else
-// The original ESP32 boards have no standard onboard addressable LED.
+// Only the S3 build drives GPIO48 or GPIO38. Leave other board pins untouched.
 void radar_led_init(void) {}
 void radar_led_update(const detector_reading_t *reading) { (void)reading; }
 void radar_led_feedback(unsigned mode) { (void)mode; }
