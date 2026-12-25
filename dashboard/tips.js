@@ -1,5 +1,15 @@
 // Each tip attaches to a single stable text container. Live values are updated separately.
 window.RadarTips = [
+  ['.sysCpu h2', 'Processor load',
+    'FreeRTOS counts how long each core is idle. The chart estimates the rest as busy time. The vertical scale adjusts to the highest reading in view.', 'system'],
+  ['.sysMemory h2', 'Internal heap',
+    'This is memory available for allocations. Watch the lowest free value and the largest continuous block if the device runs short of memory.', 'system'],
+  ['.sysTemp h2', 'On-chip temperature',
+    'This sensor measures the silicon inside the ESP32. The chip can run warmer than the room. Some ESP32 models have no supported sensor.', 'system'],
+  ['.sysStorage h2', 'Flash and partitions',
+    'Physical flash may exceed what the firmware uses. The bar shows the application image within its partition. NVS stores settings in a separate partition.', 'system'],
+  ['.sysTasks h2', 'Task runtime',
+    'A task running continuously on one processor would show 100%. The list is sampled and omits idle tasks. Task numbers stand in for unknown names.', 'system'],
   // Overview
   ['#overview .field .cap h2', 'Reading the radar',
     'Movement changes how Wi-Fi reaches the ESP32. The radar shows changes across 24 frequency bands, so a bright spot cannot tell you where someone is.', 'overview'],

@@ -40,6 +40,16 @@ window.RadarGuide = [
     ]
   },
   {
+    id: 'system', group: 'Device', title: 'System monitor', route: '#system',
+    intro: 'Check how the ESP32 is running. This page polls the device about once a second while visible. Pause holds the display and stops polling.',
+    sections: [
+      ['Compare CPU load', 'Each line shows the estimated share of time a core spends outside its idle task. The total is the average across cores. Use the chart to inspect up to 15 minutes. A gap over six seconds starts a new measurement window.'],
+      ['Read task activity', 'The busiest FreeRTOS tasks are ranked against one full core. Timing is approximate. Idle and short-lived tasks can be absent, so the list may not add up to the total.'],
+      ['Check memory and storage', 'Minimum free is the low point for internal heap since boot. The largest block is the biggest single allocation available. The app partition is only part of the configured flash. NVS counts storage entries.'],
+      ['Save a report', 'Temperature comes from the chip when supported. Switch between °C and °F on screen. Download report saves the most recent snapshot and up to 15 minutes of samples as JSON. Temperatures in the file use °C.']
+    ]
+  },
+  {
     id: 'settings', group: 'Detection', title: 'Sensitivity and diagnostics', route: '#settings',
     intro: 'Check Signal diagnostics before tuning. A weak sample stream can hide movement.',
     sections: [
@@ -165,7 +175,7 @@ window.RadarGuide = [
     id: 'integrations', group: 'Support', title: 'Local API and MQTT', route: '#settings',
     intro: 'Use the board address on a trusted LAN. No cloud account is required.',
     sections: [
-      ['Read telemetry', 'Request GET /api/status or GET /api/history. Connect a WebSocket to /ws for about four updates per second.'],
+      ['Read telemetry', 'Request GET /api/status, /api/history or /api/system. For CPU load, request two system readings about one second apart. Connect a WebSocket to /ws for about four sensing updates per second.'],
       ['Enable MQTT', 'MQTT is off in the standard build. Copy firmware/src/secrets.example.h to secrets.h beside it, set a local broker and rebuild following docs/MQTT.md. Keep credentials private. Home Assistant can discover nine entities.'],
       ['Choose a trigger', 'Use motion for raw activity or alert for filtered motion. The topic filter lolisoft/+/gesture receives a non-retained digit 1, 2 or 3. Use gestures only for reversible actions.']
     ]

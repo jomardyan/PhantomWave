@@ -3,14 +3,14 @@
 window.RadarHelp = (() => {
   const articles = new Map(RadarGuide.map(article=>[article.id,article]));
   const icons = {
-    overview:'radar',calibration:'target',settings:'tune',led:'sun',training:'learn',
+    overview:'radar',calibration:'target',settings:'tune',system:'chip',led:'sun',training:'learn',
     events:'history',wifi:'wifi',integrations:'plug',troubleshooting:'help',lab:'lab',
     replay:'history',sculpture:'wave',dna:'pulse',gestures:'person',memory:'changed',
     mapping:'grid',stealth:'shield',noise:'tune',micro:'wave',painting:'sun'
   };
   const related = {
     overview:'calibration',calibration:'training',training:'dna',events:'replay',
-    settings:'led',led:'stealth',wifi:'troubleshooting',troubleshooting:'calibration',
+    settings:'led',system:'integrations',led:'stealth',wifi:'troubleshooting',troubleshooting:'calibration',
     integrations:'gestures',lab:'replay',replay:'sculpture',sculpture:'painting',
     dna:'training',gestures:'integrations',noise:'gestures',memory:'mapping',
     mapping:'stealth',stealth:'led',micro:'memory',painting:'sculpture'

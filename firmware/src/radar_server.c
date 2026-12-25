@@ -2,6 +2,7 @@
 #include "portal.h"
 #include "radar_led.h"
 #include "radar_mqtt.h"
+#include "system_monitor.h"
 
 #include <inttypes.h>
 #include <stdatomic.h>
@@ -142,6 +143,17 @@ static esp_err_t dashboard_get(httpd_req_t *req)
     httpd_resp_set_hdr(req, "X-Frame-Options", "DENY");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     return httpd_resp_send(req, (const char *)dashboard_start, dashboard_end - dashboard_start);
+}
+
+static esp_err_t system_get(httpd_req_t *req)
+{
+    if (portal_request(req) || !radar_same_origin(req)) return httpd_resp_send_404(req);
+    radar_snapshot(&s);
+    size_t len = system_monitor_json(json, sizeof(json), s.session);
+    if (!len) return httpd_resp_send_500(req);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_send(req, json, len);
 }
 
 static esp_err_t status_get(httpd_req_t *req)
@@ -359,6 +371,7 @@ void radar_http_start(void)
     const httpd_uri_t routes[] = {
         {.uri = "/", .method = HTTP_GET, .handler = dashboard_get},
         {.uri = "/api/status", .method = HTTP_GET, .handler = status_get},
+        {.uri = "/api/system", .method = HTTP_GET, .handler = system_get},
         {.uri = "/api/history", .method = HTTP_GET, .handler = history_get},
         {.uri = "/api/settings", .method = HTTP_POST, .handler = post, .user_ctx = (void *)&settings_action},
         {.uri = "/api/train", .method = HTTP_POST, .handler = post, .user_ctx = (void *)&training_action},

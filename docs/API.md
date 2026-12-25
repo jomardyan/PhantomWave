@@ -1,12 +1,13 @@
 # ESP32 Wi-Fi Radar REST API and WebSocket reference
 
-[Project overview](../README.md) · [Reading the dashboard](GUIDE.md#read-the-dashboard) · [MQTT discovery](MQTT.md)
+[Project overview](../README.md) · [Reading the dashboard](GUIDE.md#read-the-dashboard) · [System diagnostics](#system-diagnostics) · [MQTT discovery](MQTT.md)
 
 Use the board’s LAN address in your client. For example, run `curl http://radar.local/api/status` to read a snapshot. Event timestamps count milliseconds since the last boot. The API is unauthenticated. Keep it on a trusted network.
 
 | Interface | Purpose |
 | --- | --- |
 | `GET /api/status` | Read a v3 JSON snapshot with uptime, state, activity, threshold, RSSI, rate, bands, quality, scene, counters, training, LED and recent events. |
+| `GET /api/system` | Read a [system snapshot](#system-diagnostics) with CPU, task, memory, flash and board diagnostics. |
 | `GET /api/history` | Read `session` and up to 120 `points` ordered oldest first at roughly 500 ms intervals. Each point is `[uptime_ms, activity, rssi_dBm, samples_per_second]`. Activity −1 or RSSI 0 indicates an unavailable value. The parallel `heat` array has 24 band scores per point, or `null` during gaps. |
 | `WS /ws` | Get a snapshot approximately four times per second. The browser falls back to HTTP polling. |
 | `POST /api/calibrate` | Send `{}` to start a new baseline. |
@@ -37,6 +38,29 @@ POST requests require `Content-Type: application/json`. Browser requests and Web
 | `session`, `events` | Newest first. Update each record by boot session and event `id` as `peak`, `duration`, `match` and `interrupted` can change. Event `at` is uptime in ms and `duration` is in ms. |
 
 Event `type` pairs are `motion` / `idle`, `changed` / `restored`, `calibrating` / `calibrated` and `no_signal` / `recovered`. An interrupted episode may lack a closing event. Count starts to avoid counting the same movement twice. A `motion` entry also includes `pulses` and `dna`, a 24-element array of mean band activity values (0–100).
+
+## System diagnostics
+
+Use `curl http://radar.local/api/system` to request a JSON snapshot. The [System page](GUIDE.md#read-the-system-monitor) polls this endpoint about once a second while visible and running. It builds rolling charts and downloadable reports in the browser. The endpoint returns one sample per request, separate from the motion stream on `/ws`.
+
+| JSON fields | Interpretation |
+| --- | --- |
+| `board`, `revision`, `cores`, `mhz` | Chip model, chip revision, core count and CPU clock in MHz. |
+| `version`, `idf`, `reset` | Firmware version, ESP-IDF version and most recent reset cause. |
+| `uptime`, `session` | Milliseconds since boot and boot session identifier. Start a fresh series when the session changes. |
+| `dieC` | Chip die temperature in °C or `null` when unavailable. |
+| `flashBytes`, `configuredBytes` | Physical flash capacity and firmware-configured capacity in bytes. |
+| `appBytes`, `partitionBytes` | Running application size and its partition capacity in bytes. |
+| `heap` | Internal 8-bit heap in bytes. `total` and `free` are current sizes, `minimum` is the lowest free value since boot and `largest` is the largest available contiguous block. |
+| `psram` | External memory `total` and `free` in bytes, or `null` if unavailable. |
+| `nvs` | Nonvolatile storage entries `used` and `total`, or `null` if unavailable. |
+| `taskCount`, `windowMs` | Task count and elapsed time in milliseconds used to estimate CPU activity. |
+| `cpu` | Array indexed by core. Each value estimates non-idle time as a percentage, with `null` for unavailable readings. |
+| `tasks` | Up to six busy FreeRTOS tasks, excluding idle tasks. Each object has `name` and `cpu`. A value of 100 means one full core. |
+
+The first request and any request after a gap longer than six seconds establish a new CPU baseline. Read again after about one second for an estimate. Builds without runtime statistics can keep returning unavailable values. Preserve `null` as missing data.
+
+Average the per-core percentages for overall load. For example, `[70,10]` means 40% overall on a two-core chip. Use `windowMs` to weight successive intervals when computing a longer average. The task list covers only the busiest tasks and uses a different scale from the average.
 
 ## Recording a gesture or disturbance
 

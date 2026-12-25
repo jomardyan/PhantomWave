@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="spatial.css">
 <link rel="stylesheet" href="signatures.css">
 <link rel="stylesheet" href="help.css">
+<link rel="stylesheet" href="system.css">
 </head>
 <body>
 <script>if(location.hostname==='192.168.4.1')document.body.classList.add('provisioning');</script>
@@ -30,6 +31,7 @@
    <a href="#lab"><i data-icon="lab"></i>Lab</a>
    <a href="#training"><i data-icon="learn"></i>Training</a>
    <a href="#events"><i data-icon="list"></i>Event log</a>
+   <a href="#system"><i data-icon="chip"></i>System</a>
    <a href="#settings"><i data-icon="tune"></i>Settings</a>
    <a href="#wifi"><i data-icon="wifi"></i>Wi-Fi</a>
   </nav>
@@ -154,6 +156,65 @@
    <div class="row pager" id="pager"><button class="btn" id="prev">Previous</button><span id="pageCount"></span><button class="btn" id="next">Next</button></div>
   </article>
  </section>
+ <section id="system" hidden>
+  <div class="heading">
+   <div><h1>System monitor</h1><p id="sysStatus" role="status">Waiting for the board</p></div>
+   <div class="actions">
+    <button class="btn" id="sysPause"><i data-icon="pause"></i><span>Pause</span></button>
+    <button class="btn primary" id="sysReport" disabled><i data-icon="download"></i>Download report</button>
+   </div>
+  </div>
+  <div class="sysGrid">
+   <article class="card sysCpu">
+    <div class="row"><h2><i data-icon="chip"></i>CPU usage</h2>
+     <div class="seg" id="sysRanges" role="group" aria-label="CPU history">
+      <button data-seconds="60" aria-pressed="true">1m</button>
+      <button data-seconds="300" aria-pressed="false">5m</button>
+      <button data-seconds="900" aria-pressed="false">15m</button>
+     </div>
+    </div>
+    <div class="sysSummary">
+     <div><strong id="sysAverage">—</strong><small>Across cores</small></div>
+     <div><b id="sysCore0">—</b><small>Core 0</small></div>
+     <div id="sysSecond"><b id="sysCore1">—</b><small>Core 1</small></div>
+    </div>
+    <div class="sysPlot"><canvas id="sysChart" aria-label="Two processor load traces, each from zero to one hundred percent"></canvas><output id="sysPoint" hidden></output></div>
+    <div class="sysCaption"><span id="sysWindow">Collecting CPU samples</span><span id="sysPeak"></span></div>
+   </article>
+   <article class="card sysBoard">
+    <div class="sysPart"><i data-icon="chip"></i><div><h2 id="sysChip">ESP32</h2><span id="sysClock">Waiting for hardware</span></div></div>
+    <dl id="sysIdentity"></dl>
+   </article>
+   <article class="card sysMemory">
+    <h2><i data-icon="memory"></i>Free memory</h2>
+    <strong class="sysValue" id="sysFree">—</strong>
+    <canvas id="sysRamLine" aria-label="Recent internal free heap history"></canvas>
+    <dl id="sysHeap"></dl>
+   </article>
+   <article class="card sysTemp">
+    <div class="row"><h2><i data-icon="thermo"></i>Chip temperature</h2>
+     <div class="seg" id="sysUnits" role="group" aria-label="Temperature units">
+      <button data-unit="C" aria-pressed="true">°C</button><button data-unit="F" aria-pressed="false">°F</button>
+     </div>
+    </div>
+    <strong class="sysValue" id="sysDie">—</strong>
+    <canvas id="sysThermalLine" aria-label="Recent chip temperature history"></canvas>
+    <dl id="sysThermal"></dl>
+   </article>
+   <article class="card sysStorage">
+    <h2><i data-icon="drive"></i>Flash storage</h2>
+    <strong class="sysValue" id="sysFlash">—</strong>
+    <div class="sysMeter"><b id="sysSpace"></b></div>
+    <p id="sysApp">App partition</p>
+    <dl id="sysDisk"></dl>
+   </article>
+   <article class="card sysTasks">
+    <div class="row"><h2><i data-icon="list"></i>Active tasks</h2><span id="sysCount"></span></div>
+    <p>Top six by processor time. Each percentage is a share of one core. Idle tasks are excluded.</p>
+    <div id="sysTaskList"></div>
+   </article>
+  </div>
+ </section>
  <section id="settings" hidden>
   <div class="heading"><div><h1>Settings</h1><p>Adjust detection for this room.</p></div></div>
   <div class="config">
@@ -269,6 +330,7 @@
 <script src="guide.js"></script>
 <script src="tips.js"></script>
 <script src="help.js"></script>
+<script src="system.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

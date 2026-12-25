@@ -7,11 +7,11 @@
 import argparse
 import gzip
 import json
+import math
 import sys
+import time
 from urllib.parse import urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
-
-from websockets.sync.client import connect
 
 
 def check(condition, message):
@@ -122,6 +122,79 @@ def validate_history(raw, session):
     return points
 
 
+def validate_system(raw, status):
+    system = json.loads(raw)
+    check(isinstance(system, dict), "Invalid system response")
+    check(system["board"] in ("ESP32-S3", "ESP32") and
+          integer(system["session"], 0, 2**32 - 1) and
+          all(system[key] == status[key] for key in ("board", "version", "session")),
+          "System and status identity differ")
+    check(integer(system["uptime"], status["uptime"]), "Stale system uptime")
+    check(integer(system["revision"]) and integer(system["cores"], 1, 2) and
+          integer(system["mhz"], 1) and
+          all(isinstance(system[k], str) and system[k].strip() for k in ("idf", "reset")),
+          "Invalid chip or SDK details")
+    temp = system["dieC"]
+    check(temp is None or (type(temp) in (int, float) and math.isfinite(temp)),
+          "Invalid die temperature")
+
+    flash, configured = system["flashBytes"], system["configuredBytes"]
+    app, partition = system["appBytes"], system["partitionBytes"]
+    check(integer(configured, 1) and (flash is None or integer(flash, configured)) and
+          integer(partition, 1, configured) and (app is None or integer(app, 1, partition)),
+          "Invalid flash or application sizes")
+    for key, field in (("heap", "free"), ("psram", "free"), ("nvs", "used")):
+        stats = system[key]
+        if stats is None and key != "heap":
+            continue
+        check(isinstance(stats, dict) and integer(stats["total"], 1) and
+              integer(stats[field], 0, stats["total"]), f"Invalid {key} usage")
+    heap = system["heap"]
+    check(all(integer(heap[k], 0, heap["free"]) for k in ("minimum", "largest")),
+          "Invalid heap statistics")
+
+    def percent(value):
+        return type(value) in (int, float) and 0 <= value <= 100
+
+    cpu, tasks, window = system["cpu"], system["tasks"], system["windowMs"]
+    check(integer(window, 0, system["uptime"]) and integer(system["taskCount"]),
+          "Invalid CPU measurement window or task count")
+    check(isinstance(cpu, list) and len(cpu) == system["cores"] and
+          all(load is None or percent(load) for load in cpu), "Invalid per-core usage")
+    check(isinstance(tasks, list) and len(tasks) <= min(6, system["taskCount"]) and
+          all(isinstance(t, dict) and isinstance(t["name"], str) and t["name"].strip() and
+              percent(t["cpu"]) for t in tasks), "Invalid task usage")
+    check(window or (not tasks and all(load is None for load in cpu)),
+          "CPU usage reported without a measurement window")
+    return system
+
+
+def inspect_system(opener, origin, status):
+    # Firmware before 3.2 has no system endpoint. Compare numeric components for 3.10+.
+    if "version" not in status or tuple(map(int, status["version"].split(".")[:2])) < (3, 2):
+        return
+
+    def snapshot():
+        with opener.open(origin + "/api/system", timeout=5) as res:
+            return validate_system(res.read(), status)
+
+    first = snapshot()
+    # Sampling is on demand. A first read may only establish the runtime counters.
+    time.sleep(1.2)
+    last = snapshot()
+    elapsed = last["uptime"] - first["uptime"]
+    check(elapsed > 0, "System snapshots are stale")
+    print(f'System passed, two snapshots {elapsed} ms apart, {last["cores"]} core(s) at {last["mhz"]} MHz, '
+          f'IDF {last["idf"]}, reset {last["reset"]}, {last["heap"]["free"]:,} heap bytes free')
+    temp = "unavailable" if last["dieC"] is None else f'{last["dieC"]:g} C'
+    flash = "unavailable" if last["flashBytes"] is None else f'{last["flashBytes"]:,} bytes'
+    print(f'Die temperature {temp}, physical flash {flash}, {last["configuredBytes"]:,} bytes configured')
+    loads = ", ".join("unavailable" if v is None else f"{v:g}%" for v in last["cpu"])
+    print(f'CPU per core ({last["windowMs"]} ms): {loads}, {last["taskCount"]} tasks')
+    if last["tasks"]:
+        print("Top tasks: " + ", ".join(f'{t["name"]} {t["cpu"]:g}%' for t in last["tasks"]))
+
+
 def validate(raw):
     sample = json.loads(raw)
     check(sample["state"] in {"no_signal", "calibrating", "idle", "motion", "changed"},
@@ -151,6 +224,8 @@ def validate(raw):
 
 
 def inspect(address):
+    from websockets.sync.client import connect
+
     url = urlsplit(address if "://" in address else "http://" + address)
     check(url.scheme == "http" and url.hostname and not url.username and not url.password,
           "Use the device's local HTTP address")
@@ -170,6 +245,7 @@ def inspect(address):
         with opener.open(origin + "/api/history", timeout=5) as res:
             history = validate_history(res.read(), initial["session"])
         print(f'Firmware {initial["version"]}, {len(history)} history points verified')
+    inspect_system(opener, origin, initial)
 
     with connect("ws://" + url.netloc + "/ws", origin=origin, open_timeout=5,
                  close_timeout=2, proxy=None) as stream:

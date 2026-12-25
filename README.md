@@ -2,7 +2,7 @@
 
 Build a **camera-free motion sensor** with one ESP32 or ESP32-S3 and your existing 2.4 GHz router. Lolisoft WiFi Radar uses Wi-Fi Channel State Information (CSI) to detect movement, measure lasting changes in a room and display activity in a local web dashboard.
 
-[Quick start](#quick-start) · [Field guide](#offline-field-guide) · [Signal Lab](#signal-lab) · [Heatmap and placement](#wi-fi-csi-heatmap-and-router-placement) · [Motion training](#train-the-sensor-to-compare-walking-and-object-movement) · [Home Assistant](#home-assistant-mqtt-and-local-api) · [Release notes](docs/releases/v3.1.0.md) · [MIT license](LICENSE)
+[Quick start](#quick-start) · [Field guide](#offline-field-guide) · [Signal Lab](#signal-lab) · [Heatmap and placement](#wi-fi-csi-heatmap-and-router-placement) · [Motion training](#train-the-sensor-to-compare-walking-and-object-movement) · [System](#esp32-system-monitor) · [Home Assistant](#home-assistant-mqtt-and-local-api) · [Release notes](docs/releases/v3.2.0.md) · [MIT license](LICENSE)
 
 ![Lolisoft WiFi Radar dashboard showing a motion event, signal activity above the threshold, a walking match and Wi-Fi sample quality](docs/dashboard.png)
 
@@ -10,7 +10,7 @@ Build a **camera-free motion sensor** with one ESP32 or ESP32-S3 and your existi
 
 ## Quick start
 
-**Try the dashboard without hardware.** From a Git checkout, run `python tools/pack.py` and open `WiFi Radar.html` in a browser. Choose **Lab** to explore the ten experiments with simulated signals. Use **?** for the offline guide. The standalone preview in a packaged release is `lolisoft-wifi-radar-v3.1.0-demo.html`.
+**Try the dashboard without hardware.** From a Git checkout, run `python tools/pack.py` and open `WiFi Radar.html` in a browser. Choose **Lab** to explore the ten experiments with simulated signals. Use **?** for the offline guide. The standalone preview in a packaged release is `lolisoft-wifi-radar-v3.2.0-demo.html`.
 
 **Build the sensor.** You need a board with at least 4 MB of flash, a USB data cable and a 2.4 GHz Wi-Fi network. For consistent sampling, the gateway should answer pings. Once configured, the board runs without a PC, cloud service or internet connection.
 
@@ -21,8 +21,8 @@ Build a **camera-free motion sensor** with one ESP32 or ESP32-S3 and your existi
 
 ### Flash the ESP32 firmware
 
-1. Check [GitHub Releases](https://github.com/jomardyan/PhantomWave/releases) for **`lolisoft-wifi-radar-v3.1.0.zip`** with both firmware builds. If the named ZIP is unavailable or you downloaded a source archive, follow the [source build instructions](#rebuild-from-source).
-2. Compare the ZIP’s SHA-256 hash with `SHA256SUMS.txt` and extract it. On Windows, use `Get-FileHash .\lolisoft-wifi-radar-v3.1.0.zip -Algorithm SHA256`.
+1. Check [GitHub Releases](https://github.com/jomardyan/PhantomWave/releases) for **`lolisoft-wifi-radar-v3.2.0.zip`** with both firmware builds. If the named ZIP is unavailable or you downloaded a source archive, follow the [source build instructions](#rebuild-from-source).
+2. Compare the ZIP’s SHA-256 hash with `SHA256SUMS.txt` and extract it. On Windows, use `Get-FileHash .\lolisoft-wifi-radar-v3.2.0.zip -Algorithm SHA256`.
 3. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and connect the board. On dual-port ESP32-S3 boards, use **COM** or **UART**. Back up anything you need first. Flashing replaces the bootloader, partition table and application.
 
 From the extracted folder, run **only the command for your chip**. Replace `COM3` with your serial port.
@@ -117,10 +117,18 @@ On compatible ESP32-S3 boards, the onboard RGB LED follows the six most active f
 
 Open **Settings → Heatmap LED** and select **Test RGB**. The default is GPIO48. Some board revisions use GPIO38. Set brightness to zero to switch the light off. [LED pin and board revision guide](docs/GUIDE.md#use-the-esp32-s3-heatmap-led)
 
+## ESP32 system monitor
+
+Open **System** in the top navigation to see estimated CPU load per core, the busiest FreeRTOS tasks, free memory and chip temperature when available. Check the firmware version, flash layout, uptime and last reset cause when troubleshooting a board.
+
+![ESP32 system monitor with CPU and memory charts, FreeRTOS task activity and board diagnostics](docs/system.png)
+
+The browser requests a sample once a second while **System** is visible. **Pause** stops those requests while motion sensing continues. Choose **Download report** to save a local JSON snapshot with recent readings. [How to read the system monitor](docs/GUIDE.md#read-the-system-monitor)
+
 ## Home Assistant, MQTT and local API
 
 - **Home Assistant** can discover nine entities over [MQTT](docs/MQTT.md), including raw motion, filtered motion and scene changes. A separate [gesture topic](docs/MQTT.md#trigger-a-light-with-a-gesture) can trigger a light. Configure your broker and rebuild to enable MQTT. It is off in the release images.
-- **REST** clients can read the current state from `GET /api/status` or the last minute of signal history from `GET /api/history`.
+- **REST** clients can read the current state from `GET /api/status`, the last minute of signal history from `GET /api/history` or [board diagnostics](docs/API.md#system-diagnostics) from `GET /api/system`.
 - **WebSocket** clients can subscribe to `/ws` for about four updates per second. See the [API reference](docs/API.md) for payloads and controls.
 
 ## Frequently asked questions

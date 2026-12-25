@@ -1,10 +1,10 @@
 # Wi-Fi Radar setup and calibration guide
 
-[Install the firmware](../README.md#flash-the-esp32-firmware) · [Connect with a phone](../README.md#connect-with-a-phone) · [Field guide](#use-the-field-guide) · [Signal Lab](#signal-lab) · [Local API](API.md)
+[Install the firmware](../README.md#flash-the-esp32-firmware) · [Connect with a phone](../README.md#connect-with-a-phone) · [Field guide](#use-the-field-guide) · [System](#read-the-system-monitor) · [Signal Lab](#signal-lab) · [Local API](API.md)
 
 ## Use the Field guide
 
-In v3.1.0, the ESP32 dashboard and the standalone demo include searchable help. Search runs locally without internet access.
+The ESP32 dashboard and the standalone demo include searchable help. Search runs locally without internet access.
 
 - **For a quick explanation**, tap an **ⓘ** beside a section label. You can also hover over it or use **Tab** to focus it. Follow the link in the tip for the full guide entry.
 - **To find a topic**, select **?** at the top right. The **Field guide** prioritizes the current section. Search for a term such as **calibration** and choose **Open page** when the entry links to a dashboard page.
@@ -39,6 +39,24 @@ The activity score runs from 0 to 100. It measures relative channel variation an
 The room name defaults to **Living room**. Select the pencil to rename it. Set sensitivity from 1 to 100 or change the recent-motion hold from 5 to 120 seconds in **Settings**. Defaults are 65 and 30 seconds. Raising sensitivity lowers the detection threshold. Try small adjustments after an empty-room calibration. Check for false alarms from doors, moving curtains or fans.
 
 Use **Settings → Signal diagnostics** to inspect the bands, accepted samples and skipped frames. Some skips are normal because the detector limits how often it processes frames. If quality stays low, check that the gateway answers pings, improve the 2.4 GHz link and recalibrate in a quiet room. A strong Wi-Fi signal alone does not guarantee consistent samples.
+
+## Read the system monitor
+
+Open **System** in the top navigation or visit [radar.local/#system](http://radar.local/#system). The browser requests [board diagnostics](API.md#system-diagnostics) once a second while the page is visible and plots recent readings. Use **Pause** to inspect a point and **Resume** to collect fresh samples. Switching pages or hiding the tab also stops these requests. The ESP32 continues sensing motion.
+
+| Reading | How to interpret it |
+| --- | --- |
+| CPU and tasks | Each core shows the estimated percentage of time spent outside its FreeRTOS idle task. The dashboard averages the core loads. A task using 100% occupies one core. The list shows up to six busy tasks and excludes idle tasks. |
+| Temperature | On supported ESP32-S3 boards the sensor reads the chip die in °C. Workload can warm the chip above room temperature. |
+| Internal heap | Compare free memory with the total available for byte allocations. The minimum shows the low point since boot. The largest free block shows how much can fit in a single allocation. |
+| PSRAM | External RAM appears separately when enabled. The physical board may contain PSRAM even when the firmware leaves it disabled. |
+| Flash | Compare physical capacity with the size configured by the firmware. Compare the running app with its partition to see how much room that image has. |
+| NVS | When available, used and total entries describe space for saved settings and training data. |
+| Board and boot | Check the chip, revision, core count, CPU clock, firmware and ESP-IDF versions. A short uptime and the last reset cause can help explain a gap in monitoring. |
+
+After the first request or a gap longer than six seconds, allow a second sample for CPU estimates. They use the actual interval between readings and can stay unavailable if runtime statistics are disabled. **Download report** saves a JSON snapshot and recent numeric history from this browser. The report excludes Wi-Fi and broker credentials.
+
+If a custom build always shows dashes for CPU usage, check the active ESP-IDF configuration. Older `sdkconfig` files can override the project defaults. In `idf.py menuconfig`, enable FreeRTOS runtime statistics and choose the ESP timer as their clock. Rebuild and flash the firmware. The distributed builds enable these settings.
 
 ## Teach the board two motion patterns
 

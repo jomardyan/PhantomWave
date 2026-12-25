@@ -1,6 +1,11 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const paths = {
+  pause:'M8 5v14m8-14v14',
+  play:'M7 4v16l13-8z',
+  memory:'M3 5h18v12H3zM6 17v3m4-3v3m4-3v3m4-3v3M7 9v4m5-4v4m5-4v4',
+  thermo:'M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0ZM12 10v7m6-11h2m-2 4h2',
+  drive:'M3 13 6 4h12l3 9v6H3zM3 13h18M6 16h1m3 0h1',
   book:'M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14',
   search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Zm-2 5.5 5 5',
   info:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 11v5m0-9v.4',
@@ -61,8 +66,8 @@ function duration(t){return Math.floor(t/3600)+'h '+Math.floor(t/60%60)+'m '+Mat
 function navigate(){
   $('toast').hidden=true;
   const route=location.hash.slice(1).split('/')[0];
-  section=inPortal?'portal':['lab','events','training','settings','wifi'].includes(route)?route:'overview';
-  for (const id of ['overview','lab','events','training','settings','wifi','portal']) $(id).hidden=section!==id;
+  section=inPortal?'portal':['lab','events','training','system','settings','wifi'].includes(route)?route:'overview';
+  for (const id of ['overview','lab','events','training','system','settings','wifi','portal']) $(id).hidden=section!==id;
   for(const a of document.querySelectorAll('nav a')) {
     if(a.hash==='#'+section)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   }
@@ -70,6 +75,7 @@ function navigate(){
   if(section==='settings'){if(!dirty)fillSettings(state.sensitivity,state.hold);info();}
   if(section==='events') renderEvents();
   if(!inPortal)RadarLab.route(section);
+  if(!inPortal)SystemView.route(section);
   RadarHelp.sync();
   if(!inPortal)renderInsights();
   drawCharts();
@@ -660,6 +666,7 @@ async function setupPage(){
   await scan();
 }
 initInsights();
+if(!inPortal)SystemView.init();
 RadarHelp.init();
 navigate();
 if(inPortal)setupPage();
