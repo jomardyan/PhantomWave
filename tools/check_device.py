@@ -67,6 +67,41 @@ def validate_v2(sample):
         ids.add(event["id"])
 
 
+def validate_lab(sample):
+    link = sample["linkId"]
+    check(len(link) == 8 and all(c in "0123456789abcdef" for c in link), "Invalid link ID")
+    check(type(sample["mqtt"]) is bool, "Invalid MQTT state")
+    fingerprint = sample["fingerprint"]
+    check(fingerprint is None or
+          (len(fingerprint) == 24 and all(integer(v, 0, 255) for v in fingerprint)),
+          "Invalid room profile")
+    trace = sample["micro"]
+    check(len(trace) <= 32 and (not trace or fingerprint is not None), "Invalid micro trace")
+    previous = -1
+    for at, value in trace:
+        check(integer(at, max(previous, sample["uptime"] - 1050), sample["uptime"])
+              and integer(value, -32767, 32767), "Invalid micro sample")
+        previous = at
+    game = sample["stealth"]
+    check(game["phase"] in {"idle", "ready", "playing", "clear", "detected", "signal", "stopped"}
+          and game["active"] is (game["phase"] in {"ready", "playing"})
+          and integer(game["level"], 0, 3) and integer(game["remainingMs"], 0, 20000)
+          and integer(game["score"], 0, 1000) and integer(game["peak"], 0, 100),
+          "Invalid stealth round")
+    sig = sample["signatures"]
+    check(len(sig["names"]) == len(sig["counts"]) == 6 and
+          all(isinstance(s, str) and len(s) <= 20 for s in sig["names"]) and
+          all(integer(n, 0, 3) for n in sig["counts"]) and
+          all(type(sig[k]) is bool for k in ("busy", "muted", "alert", "mismatch")) and
+          all(integer(sig[k], 0, 6) for k in ("slot", "match")) and
+          all(integer(sig[k], 0, 100) for k in ("progress", "similarity")) and
+          integer(sig["sequence"]) and integer(sig["suppressed"]), "Invalid gesture or filter status")
+    for event in sample["events"]:
+        if event["type"] == "motion":
+            check(integer(event["pulses"], 0, 255) and len(event["dna"]) == 24 and
+                  all(integer(v, 0, 100) for v in event["dna"]), "Invalid Motion DNA")
+
+
 def validate_history(raw, session):
     history = json.loads(raw)
     points = history["points"]
@@ -108,8 +143,10 @@ def validate(raw):
               "Invalid event or order")
         previous = event["at"]
     if "version" in sample:
-        check(str(sample["version"]).startswith("2."), "Unsupported firmware version")
+        check(str(sample["version"]).startswith(("2.", "3.")), "Unsupported firmware version")
         validate_v2(sample)
+        if str(sample["version"]).startswith("3."):
+            validate_lab(sample)
     return sample
 
 

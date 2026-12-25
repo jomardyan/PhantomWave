@@ -1,0 +1,79 @@
+.spatial{--sky:#65bdff;--ink:#091219;--fog:#849bad}
+.spatial .sp-columns{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px}
+.spatial .sp-card{padding:24px;min-width:0;overflow-wrap:anywhere}
+.spatial .sp-card h2{line-height:1.35;min-width:0}
+.spatial .sp-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.spatial p,.spatial .sp-sub,.spatial label{color:var(--pale);line-height:1.55;font-size:13px}
+.spatial .sp-note{font-size:12px;color:var(--muted);margin-top:13px}
+.spatial .sp-gap{margin-top:18px}
+.spatial .sp-tag,.spatial .sp-cap{font-size:11px;letter-spacing:.07em;color:var(--green);font-weight:720;text-transform:uppercase}
+.spatial .sp-tag{border-radius:8px;background:#19302d;padding:5px 9px;white-space:nowrap;letter-spacing:.025em}
+.spatial .sp-stat{font-size:clamp(23px,2.4vw,32px);line-height:1.21;letter-spacing:-.043em;font-weight:650;overflow-wrap:anywhere;display:block;margin:7px 0;font-variant-numeric:tabular-nums}
+.spatial .sp-key{display:flex;align-items:center;gap:18px;flex-wrap:wrap;color:var(--pale);font-size:12px;margin:15px 0 0}
+.spatial .sp-key>span{display:flex;align-items:center;gap:7px;min-width:0;overflow-wrap:anywhere}
+.spatial .sp-key b{height:3px;width:14px;background:var(--green);flex-shrink:0;border-radius:4px}
+.spatial .sp-key .sp-dash{background:transparent;border-top:2px dashed var(--amber)}
+.spatial .sp-key .sp-band{background:#183c53;width:12px;height:12px}
+.spatial .sp-plot{height:200px;margin-top:12px;position:relative}
+.spatial .sp-input{height:42px;width:100%;min-width:0;border-radius:10px;border:1px solid #30404d;background:var(--ink);font-size:15px;padding:0 12px}
+.spatial .sp-input::placeholder{color:#8597a8}
+.spatial .sp-controls{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.spatial .sp-controls label{display:grid;gap:6px;min-width:0;flex:auto}
+.spatial .sp-controls label:first-child{flex:3 1 152px}
+.spatial .sp-controls .btn,.spatial .sp-controls select{flex:auto;font-size:13px;padding:0 12px}
+.spatial .sp-list{margin-top:8px}
+.spatial .sp-list>div{display:flex;align-items:center;border-bottom:1px solid var(--line);gap:8px}
+.spatial .sp-choice{flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:center;text-align:left;min-width:0;padding:14px 0}
+.spatial .sp-choice strong,.spatial .sp-choice small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spatial .sp-choice small{color:var(--muted);font-size:11.5px;margin-top:3px}
+.spatial .sp-choice[aria-pressed=true] strong,.spatial .sp-choice:hover strong{color:var(--amber)}
+.spatial .sp-choice>span:last-child{font-size:13px;color:var(--green);font-variant-numeric:tabular-nums}
+.spatial .sp-delete{color:var(--muted);width:38px;height:40px;font-size:20px;flex-shrink:0;border-radius:10px}
+.spatial .sp-delete:hover{color:#ffb1a7;background:#392729}
+.spatial .sp-callout{font-size:13px;background:#101f29;border:1px solid #294252;color:#b8e3fc;padding:14px 16px;border-radius:12px;margin-top:16px;line-height:1.5;overflow-wrap:anywhere}
+.spatial .sp-warning{color:var(--amber)}
+.spatial .sp-rule{border-top:1px solid var(--line);margin:18px 0}
+.spatial .sp-progress{margin-top:14px;background:#24343f;border-radius:5px;overflow:hidden;height:6px}
+.spatial .sp-progress i{height:100%;display:block;background:var(--green);transition:width .2s}
+.spatial .sp-floor{display:grid;gap:6px;margin:18px 0 10px;padding:9px;border-radius:14px;border:1px solid #365163;background:#0b141b}
+.spatial .sp-cell{position:relative;display:grid;justify-items:center;align-content:center;min-height:clamp(66px,7vw,87px);color:var(--muted);border:1px dashed #354657;font-size:12px;border-radius:8px;font-variant-numeric:tabular-nums}
+.spatial .sp-cell:disabled{opacity:1}
+.spatial .sp-cell.measured{color:#081019;font-weight:680;border:1px solid transparent}
+.spatial .sp-cell strong{font-size:20px;letter-spacing:-.04em}
+.spatial .sp-cell[aria-pressed=true]{box-shadow:0 0 0 2px var(--green);color:var(--green);border-color:transparent;background:#1a3534}
+.spatial .sp-cell.measured[aria-pressed=true]{color:#091219;box-shadow:0 0 0 2px white}
+.spatial .sp-cell:not(:disabled):hover{border-color:white}
+.spatial .sp-scale{display:block;width:105px;border-radius:10px;height:6px;background:linear-gradient(90deg,#63aef8,#4deabe,#ffbf69,#ff776e)}
+.spatial .sp-guide{display:flex;align-items:center;gap:15px;margin-top:20px}
+.spatial .sp-time{border-radius:50%;background:conic-gradient(var(--green) var(--done,0%),#263743 0%);width:78px;height:78px;padding:5px;flex-shrink:0}
+.spatial .sp-time span{font-size:21px;font-weight:680;letter-spacing:-.045em;background:var(--panel);display:grid;place-items:center;height:100%;border-radius:50%}
+.spatial .sp-steps{display:grid;gap:10px;list-style:decimal;color:var(--pale);padding-left:19px;font-size:13px;line-height:1.5}
+.spatial .sp-steps li::marker{font-weight:700;color:var(--green)}
+.spatial .sp-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0 0}
+.spatial .sp-summary span{font-size:12px;color:var(--muted);display:block}
+.spatial .sp-summary strong{display:block;font-weight:640;font-size:22px;letter-spacing:-.045em;line-height:1.3;margin-top:3px;font-variant-numeric:tabular-nums}
+.spatial .sp-micro{grid-template-columns:repeat(2,minmax(0,1fr))}
+.spatial .sp-micro .sp-plot{height:230px}
+.spatial .sp-micro .sp-cap{color:var(--sky)}
+.spatial .sp-tight{gap:9px;justify-content:flex-start}
+.spatial .sp-tight select,.spatial .sp-tight .btn{font-size:13px;padding:0 12px}
+@media(max-width:940px){
+ .spatial .sp-card{padding:18px}
+ .spatial .sp-columns{grid-template-columns:minmax(0,1fr)}
+ .spatial .sp-cell{min-height:65px}
+ .spatial .sp-cell strong{font-size:17px}
+}
+@media(max-width:540px){
+ .spatial .sp-floor{gap:5px;padding:7px}
+ .spatial .sp-cell{min-height:56px;font-size:11px}
+ .spatial .sp-cell strong{font-size:15px}
+ .spatial .sp-controls select{width:100%;padding:0 6px}
+ .spatial .sp-input{font-size:16px}
+ .spatial .sp-summary strong{font-size:18px}
+ .spatial .sp-summary span{font-size:11.5px}
+ .spatial .sp-plot,.spatial .sp-micro .sp-plot{height:178px}
+ .spatial .sp-card{padding:16px}
+ .spatial .sp-columns{gap:14px}
+ .spatial .sp-time{width:65px;height:65px}
+ .spatial .sp-time span{font-size:19px}
+}

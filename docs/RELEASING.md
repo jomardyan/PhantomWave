@@ -16,7 +16,7 @@ Suggested topics
 
 - Set `firmware/version.txt` to the new semantic version, update the README asset names and write `docs/releases/vX.Y.Z.md`. The app descriptor and dashboard API both use this version.
 - Review third-party notices when dependencies change. Keep screenshots synthetic. Review the staged diff and commit the source.
-- To refresh the eight README screenshots, run `uv run --with playwright tools/screenshots.py`. It opens the local demo and a simulated provisioning portal. No ESP32 connection is needed.
+- To refresh the eleven README screenshots, run `uv run --with playwright tools/screenshots.py`. It opens the local demo and a simulated provisioning portal. No ESP32 connection is needed.
 - Run the [local checks](#local-validation-commands) and wait for CI when available. The CI jobs build both chips and exercise the detector, event log, pattern matcher, USB setup and browser flows.
 
 ## 2. Build from the repository root
@@ -41,9 +41,9 @@ Verify both checksums from `dist/vX.Y.Z/` with `sha256sum -c SHA256SUMS.txt`, or
 After reviewing the intended repository and visibility, push the reviewed commit and its annotated tag. The version must match `firmware/version.txt`. Skip tag creation if the correct tag already exists. The following example assumes a configured `origin` and an authenticated GitHub CLI.
 
 ```sh
-git tag -a v2.0.0 -m "Lolisoft WiFi Radar v2.0.0"
-git push origin main refs/tags/v2.0.0
-gh release create v2.0.0 --draft --verify-tag --title "Lolisoft WiFi Radar v2.0.0" --notes-file docs/releases/v2.0.0.md dist/v2.0.0/lolisoft-wifi-radar-v2.0.0.zip dist/v2.0.0/lolisoft-wifi-radar-v2.0.0-demo.html dist/v2.0.0/SHA256SUMS.txt
+git tag -a v3.0.0 -m "Lolisoft WiFi Radar v3.0.0"
+git push origin main refs/tags/v3.0.0
+gh release create v3.0.0 --draft --verify-tag --title "Lolisoft WiFi Radar v3.0.0" --notes-file docs/releases/v3.0.0.md dist/v3.0.0/lolisoft-wifi-radar-v3.0.0.zip dist/v3.0.0/lolisoft-wifi-radar-v3.0.0-demo.html dist/v3.0.0/SHA256SUMS.txt
 ```
 
 Review the assets, target commit, notes and hardware limitations in the draft before publishing. See the [GitHub CLI release command](https://cli.github.com/manual/gh_release_create) for the draft and tag options.
@@ -57,6 +57,10 @@ python -B -m unittest discover -s tests -p 'test_*.py'
 uv run --with playwright tests/dashboard_test.py
 uv run --with playwright tests/advanced_ui_test.py
 uv run --with playwright tests/portal_test.py
+uv run --with playwright tests/lab_ui_test.py
+uv run --with playwright tests/signatures_ui_test.py
+uv run --with playwright tests/spatial_test.py
+uv run --with playwright tests/visuals_test.py
 ```
 
-Only `tools/check_device.py` in the commands above needs a live board. The browser tests use Chromium or Edge. On a fresh machine, run `uv run --with playwright playwright install chromium` if needed. The C tests in `tests/detector_test.c`, `tests/pattern_test.c` and `tests/activity_log_test.c` include host compiler commands. They exercise synthetic traces, gain and phase changes, outliers, sparse samples, timer rollover, pattern matching and event transitions. Test the physical setup separately with an empty room, a walk across the link and a moving object.
+Only `tools/check_device.py` in the commands above needs a live board. The browser tests use Chromium or Edge. On a fresh machine, run `uv run --with playwright playwright install chromium` if needed. See the host compiler commands in `.github/workflows/ci.yml` for detector, pattern, activity log, signatures and Signal Lab tests. They exercise synthetic traces, gain and phase changes, outliers, sparse samples, timer rollover, pattern matching and event transitions. Test the physical setup separately with an empty room, a walk across the link and a moving object.

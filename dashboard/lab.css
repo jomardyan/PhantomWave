@@ -1,0 +1,90 @@
+/* Signal Lab */
+@media(min-width:831px) and (max-width:1180px){
+  nav{gap:17px}nav a .ico{display:none}.top{grid-template-columns:auto 1fr auto}nav{justify-content:center}
+}
+@media(min-width:831px) and (max-width:955px){nav{gap:12px}nav a{font-size:12px}}
+@media(max-width:440px){nav{gap:1px}nav a{font-size:11.5px;letter-spacing:-.02em}}
+@media(max-width:345px){nav a{font-size:10.7px}}
+#labTop p{max-width:680px;line-height:1.55}
+#labTop .actions{align-items:center}
+#labTop select,.labTools select,.labInput{border:1px solid #334455;background:#121d27;color:#e5eff6;border-radius:10px;height:40px;padding:0 12px;min-width:0;font:inherit}
+#labTop select{max-width:210px}
+#labNotice{padding:13px 18px;border:1px solid #6c5133;background:#2c231c;color:#f9c785;margin:0 0 16px;border-radius:12px}
+#labGallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.labDoor{display:flex;align-items:stretch;flex-direction:column;justify-content:space-between;position:relative;background:linear-gradient(148deg,var(--wash),transparent 60%),#111820;transition:transform .18s,border-color .2s}
+.labDoor:hover,.labDoor:focus-visible{border-color:var(--ink);transform:translateY(-3px)}
+.labDoor .labGo{position:absolute;top:17px;right:17px;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);color:var(--ink);background:#101820aa}
+.labDoor .labGo .ico{transform:rotate(-38deg);width:16px}
+.labDoor canvas{display:block;width:100%;height:144px}
+.labDoor:nth-child(-n+2){grid-column:span 2}
+.labDoor:nth-child(-n+2) canvas{height:184px}
+.labDoor:nth-child(-n+2) h2{font-size:24px}
+.labDoor h2{font-size:19px;letter-spacing:-.03em}
+.labDoor div{padding:0 22px 22px;flex:1}
+.labDoor p,.labInfo{color:#a6b8c6;line-height:1.55;font-size:13px;margin:6px 0 0}
+#labPanels>div{min-width:0}
+.labTools{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.labTools label{display:flex;align-items:center;gap:10px;margin:0;font-size:13px;flex-wrap:wrap}
+.labTools select{max-width:100%;width:auto;font-size:13px}
+.labTools .btn,.labAction{gap:7px}
+.labTools input[type=range]{min-width:105px;flex:1;margin:0}
+.labTools output{font-variant-numeric:tabular-nums;color:var(--green);font-size:13px}
+.labTray{padding:21px 24px;margin-bottom:16px}
+.labLine{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.labTray .labTools+.labTools{margin-top:14px}
+#replayPlot{width:100%;height:108px;display:block;margin:14px 0 4px;cursor:crosshair;touch-action:pan-y}
+.labDot{width:8px;height:8px;display:inline-block;background:var(--green);border-radius:50%;margin-right:5px}
+.labSoft{color:var(--muted);font-size:13px}
+#compareName{color:var(--purple)}
+.labColumns{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px}
+.labArt{position:relative;background:radial-gradient(ellipse at 50% 45%,#132331,#0b131c 75%)}
+.labArt canvas{display:block;width:100%;height:385px}
+.labCaption{text-align:center;padding:0 14px 24px;color:var(--muted);font-size:13px}
+.labMetrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:20px 0}
+.labMetrics small{display:block;color:var(--muted);margin:3px 0;font-size:12px}
+.labMetrics strong{font-size:22px;letter-spacing:-.035em;font-weight:650}
+.labSplit{margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
+.labWide{display:block;width:100%;margin-top:9px}
+.labInput{flex:1;min-width:90px}
+.labAction{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+#dnaMatch{color:var(--green);font-size:20px;font-weight:650}
+#gameResult{color:var(--green);font-size:21px;letter-spacing:-.03em}
+.labGame .labTools{margin:19px 0}
+.labGame h3{margin:14px 0 8px}
+.labGame ol{padding-left:16px;color:var(--pale);line-height:1.65}
+#gameTimer{font-variant-numeric:tabular-nums}
+#labPanels .labTools>select{min-width:80px;flex:1}
+.labReplay .labTools:last-of-type{margin:16px 0 0}
+@media(max-width:1060px){
+ #labGallery{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .labDoor:nth-child(-n+2){grid-column:auto}
+ .labDoor:nth-child(-n+2) canvas{height:145px}
+ .labDoor:nth-child(-n+2) h2{font-size:20px}
+ #labTop{flex-wrap:wrap}
+}
+@media(max-width:830px){
+ .labColumns{grid-template-columns:minmax(0,1fr)}
+ .labArt canvas{height:308px}
+}
+@media(max-width:600px){
+ #labGallery{gap:11px}
+ .labDoor .labGo{width:23px;height:23px;top:9px;right:9px}
+ .labDoor .labGo .ico{width:13px}
+ .labDoor h2,.labDoor:nth-child(-n+2) h2{font-size:16px}
+ .labDoor div{padding:0 13px 16px}
+ .labDoor p{font-size:12px}
+ .labDoor canvas,.labDoor:nth-child(-n+2) canvas{height:105px}
+ #labTop .actions{width:100%}#labTop select{max-width:65%;flex:1}
+ #labPanels .labTools{gap:8px}
+ #labPanels .labTools label{width:100%;justify-content:space-between}
+ #labPanels .labTools label select{max-width:71%;min-width:90px}
+ .labTray{padding:16px}
+ .labAction .labInput{width:100%;flex-basis:100%}
+ #replaySlider{order:-1;min-width:100%;height:20px;margin:0 0 10px}
+ #replayTime{width:100%}
+ .labTools output{font-size:12px}
+ .labMetrics strong{font-size:19px}
+ #gameResult{font-size:18px}
+ .labCaption{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){.labDoor{transition:none}.labDoor:hover{transform:none}}

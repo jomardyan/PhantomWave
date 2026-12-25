@@ -21,10 +21,10 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Test detector, pattern matching and event logging
+      - name: Test detector, recognition, event logging and Signal Lab
         shell: bash
         run: |
-          for module in detector pattern activity_log; do
+          for module in detector pattern activity_log signatures lab; do
             cc -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src \
               "tests/${module}_test.c" "firmware/src/${module}.c" -lm \
               -o "$RUNNER_TEMP/${module}_test"
@@ -46,6 +46,10 @@ jobs:
           python tests/dashboard_test.py
           python tests/advanced_ui_test.py
           python tests/portal_test.py
+          python tests/lab_ui_test.py
+          python tests/signatures_ui_test.py
+          python tests/spatial_test.py
+          python tests/visuals_test.py
 
   firmware:
     name: ESP-IDF 5.5 / ${{ matrix.target }}

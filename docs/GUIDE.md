@@ -1,6 +1,6 @@
 # Wi-Fi Radar setup and calibration guide
 
-[Install the firmware](../README.md#flash-the-esp32-firmware) · [Connect with a phone](../README.md#connect-with-a-phone) · [Local API](API.md)
+[Install the firmware](../README.md#flash-the-esp32-firmware) · [Connect with a phone](../README.md#connect-with-a-phone) · [Signal Lab](#signal-lab) · [Local API](API.md)
 
 ## Change networks or recover access
 
@@ -50,6 +50,8 @@ Examples survive a restart and recalibration. Changing access point or channel s
 
 The board holds the latest **24 transitions** and about a minute of signal samples in RAM. The browser caches up to 500 observed events per origin and estimates event times using the device uptime and browser clock. Keep the tab open to capture more than the board's buffer. Use **Event log → Export CSV** to save the filtered history with UTC times, peaks, durations, pattern labels, interruptions and data source. Signal charts cover the last 1, 5 or 15 minutes. Longer traces fill while the page is open.
 
+The CSV field `pattern_match` uses `human` for a walking match, `object` for a trained object movement and `unknown` when no match is available. These are the same [labels used over MQTT](MQTT.md#interpret-the-readings).
+
 ## Use the ESP32-S3 heatmap LED
 
 In **Settings → Heatmap LED**, choose the onboard RGB LED pin and brightness, then select **Save LED**. These settings survive a restart. The default is **GPIO48 at 25%**. Espressif documents GPIO48 on the original DevKitC-1 and GPIO38 on v1.1 in its [ESP32-S3-DevKitC-1 revision guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html). Other boards can differ. Check the board schematic for a compatible WS2812-style LED. The classic ESP32 build disables this feature.
@@ -57,7 +59,91 @@ In **Settings → Heatmap LED**, choose the onboard RGB LED pin and brightness, 
 - **Test RGB** cycles red, green and blue for 1.5 seconds each. Verify the colors on the board. The dashboard can report a successful transmission even if the pin is wrong. If the LED stays dark, check the board revision and save the correct pin before retesting.
 - **Blue → teal → green → amber → red** shows the smoothed average of the six most active bands, from quiet to strong. This can differ from the overall motion score.
 - **Pulsing purple** indicates calibration. **Dim pulsing amber** means the board is waiting for data.
+- A gesture match briefly lights the LED. During a **Stealth challenge**, the LED follows the game. Afterwards it returns to the live heatmap.
 - Set brightness to **0%** to turn the LED off. An explicit test still runs at 25% when off, or at least 20% when enabled.
+
+## Signal Lab
+
+Open **Lab** in the v3 dashboard. Choose a tile, then use the tool selector or **All tools** to switch. The standalone HTML demo uses simulated data. For measurements, open the dashboard served by your ESP32. All ten tools use the existing 2.4 GHz link.
+
+- [Ghost Replay](#ghost-replay) · [Motion DNA](#motion-dna) · [Wi-Fi Sculpture](#wi-fi-sculpture) · [Light painting](#light-painting)
+- [Gesture control](#gesture-control) · [Environmental learning](#environmental-learning) · [Stealth challenge](#stealth-challenge)
+- [Room memory](#room-memory) · [Sensitivity map](#sensitivity-map) · [Micro-motion](#micro-motion)
+
+**Before recording**, fix the router and board in place. Press **Calibrate**, keep the room still for at least 12 seconds and wait for stable quality of 60/100 or better. Check **Settings → Signal diagnostics** if a control stays disabled. Use at least 10 samples per second for gesture and environmental training. Room measurements require at least eight.
+
+| Where the data lives | What stays there |
+| --- | --- |
+| ESP32 flash | Network settings, tuning, walking and object examples, gesture and disturbance summaries. The board can recognize trained patterns with the dashboard closed. |
+| ESP32 memory | Recent signal history, events, current game and live readings. A reboot clears this history. |
+| Browser storage | Up to six saved takes, 24 motion prints, eight room profiles, a survey and personal bests per link. The demo has separate storage. |
+| Browser tab | Live spectrum analysis and the current painting. Download a PNG to keep the image. |
+
+Use the same browser and dashboard address to find saved work. A hostname and an IP address have separate storage. The Lab groups records by board, access point and channel. A mesh handoff or channel change can switch groups. Clearing site data removes local records. If storage is unavailable, changes may last only in the open tab.
+
+### Ghost Replay
+
+1. Walk through the link and let the signal settle. Open **Ghost Replay** to freeze the available history, up to 60 seconds. To refresh it, choose 10, 30 or 60 seconds and press **Capture latest**.
+2. Select **Replay** at 0.25×, 0.5×, 1× or 2× speed. Drag the slider or tap the trace to inspect a moment. Gaps indicate missing samples.
+3. Choose **Save take**, repeat the walk and capture it. Use **Overlay** for the saved take. The mint and violet traces start together. The 3D view follows mint. **Open** and **Delete take** manage saved recordings.
+
+Replay uses time-stamped activity and band scores. It has no images or audio and leaves live sensing and the physical LED running.
+
+### Motion DNA
+
+Choose a completed motion under **Recorded event**. The 24 spokes show mean activity by band. Name the event and choose **Save print**. Compare a new event against a saved print under **My library**. Violet shows the saved print. **Remove** deletes that print.
+
+The similarity score combines band shape, peak, duration and pulse count. It measures resemblance on a 0–100 scale. It cannot identify a person. Interrupted events and older records without band summaries are excluded. Saving a print leaves the board’s training examples unchanged.
+
+### Wi-Fi Sculpture
+
+Explore up to a minute of live activity as **Neon ocean**, **Holographic wireframe**, **Plasma cloud**, **Frequency waterfall** or **Cyberpunk radar**. Drag or use the arrow keys to rotate. Pinch or use **Zoom** to move closer. Toggle **Orbit**, **Freeze** the display to inspect a peak or **Reset** the view. A Canvas renderer takes over if WebGL is unavailable. Angles represent bands and the plots show signal change over time. They provide no location or direction.
+
+### Light painting
+
+Choose **Use recent** for the last minute of available data, or **Record 20s** and move through the link. Keep this page open or choose **Finish** early. The preview needs at least three valid snapshots. Try **Orbit bloom**, **Silk current** or **Afterglow** with any of four color palettes. Choose **Download PNG** to render a 3840 × 2560 image locally before replacing the capture or refreshing the page.
+
+### Gesture control
+
+1. Choose one of three slots. Give it a unique name of 1–20 characters using A–Z, a–z, digits, spaces, underscores or hyphens. Keep the phone still.
+2. Press **Record**. Wait three seconds, then perform one action during the eight-second recording. Try two hand waves with a short pause near the ESP32 antenna. Keep the gesture under three seconds and let the signal settle.
+3. Record three accepted examples at the same distance and pace. Test the gesture outside a recording. The detector looks for agreement with at least two examples and can leave an ambiguous movement unclassified.
+
+A match flashes a compatible RGB LED. For local hands-free control, open **Wi-Fi Sculpture** and check **Control with trained gestures**. Slot 1 cycles styles, slot 2 toggles orbit and slot 3 freezes or resumes the live view. Replay ignores gestures. An [optional MQTT message](MQTT.md#trigger-a-light-with-a-gesture) carries the gesture slot number. Recognition works without a broker. Use reversible actions because other movements can match.
+
+### Environmental learning
+
+Train up to three recurring disturbances such as a moving curtain or an oscillating fan. Use the same **Record** sequence as gesture control. Run one disturbance alone during each capture. For a sustained source, let it run for at least four seconds. Only motion crossing the detection threshold is useful for filtering.
+
+After three accepted examples in a slot, compare **Filtered motion** (`alert` over MQTT) with raw **Motion** (`motion`). Filtering can delay an alert by up to four seconds. A close match can mute the alert. Unclear matches pass through. The raw motion log and recent-motion timer continue normally. Test a real walk while the disturbance runs. If useful movement gets suppressed, clear that slot.
+
+**Managing both libraries.** Each slot keeps the latest three accepted examples on the board. **Record again** replaces the oldest. Use **Clear** to change a slot’s name or action. If the access point or channel changes, return to the original link or choose **Clear both libraries** to retrain here. This removes gestures and disturbances while keeping walking and object examples. Finish training or a game before starting another recording.
+
+### Room memory
+
+Under **Room state**, enter a name such as “Door closed” and press **Save profile**. Stay out of the signal path for four quiet seconds. Movement restarts the sample. Open the door, let the room settle and save “Door open”. Choose a profile to overlay it or choose it again to follow the nearest match.
+
+This tool compares the quiet shape of 24 normalized bands. A smaller offset means a closer match. **Similar profiles** means two states are too close to separate. **Unfamiliar pattern** means the closest profile exceeds its limit. Repeat both states to see if the distinction holds. Moving furniture or either device may require fresh profiles.
+
+### Sensitivity map
+
+1. Set the room name and grid dimensions before measuring. The default is four columns by three rows. Assign each cell a real spot, such as a doorway or a corner.
+2. Select the cell and press **Measure cell**. Get into place during the three-second countdown. Stay still for the two-second baseline, then step in place for four seconds. Keep the page visible.
+3. Choose **Next cell**. Face the same way and repeat the same steps. Compare the 0–100 response above the quiet baseline and whether motion triggered. Retest weak cells.
+
+The map uses the spots you enter manually. A single link cannot locate movement. Keep sensitivity fixed within a survey. Use **Reset survey** to change the grid or begin again after moving the board and recalibrating.
+
+### Micro-motion
+
+Keep the room still and this page visible. Choose a **Window** of 15, 30 or 60 seconds. The spectrum appears after six continuous seconds. A steady peak needs at least 12 seconds, three cycles and a consistent result across both halves of the recording. Use **Start over** after larger movement.
+
+The trace compares small fluctuations in the two halves of the Wi-Fi spectrum. The shaded band spans 0.10–0.50 Hz. Fans, interference and other movement can create peaks there. This experiment cannot verify breathing, health or occupancy.
+
+### Stealth challenge
+
+Place the phone near the finish, choose **Easy**, **Standard** or **Expert** and press **Start round**. After a five-second countdown, cross the Wi-Fi path in **20 seconds**. The dial and compatible RGB LED turn yellow near the limit. Sustained activity above it turns red and ends the round with zero points.
+
+Lower total activity and a lower peak earn up to 1,000 points. The browser keeps a personal best for each difficulty. You judge whether you crossed the room. One ESP32 runs one shared round. Use **Stop round** to end it early. A signal interruption ends the attempt.
 
 ## How the ESP32 processes Wi-Fi CSI
 

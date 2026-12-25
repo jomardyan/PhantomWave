@@ -1,6 +1,7 @@
 #include "radar.h"
 #include "portal.h"
 #include "radar_led.h"
+#include "radar_mqtt.h"
 
 #include <inttypes.h>
 #include <stdatomic.h>
@@ -28,19 +29,20 @@ extern const unsigned char dashboard_end[] asm("_binary_dashboard_html_gz_end");
 // Both request handlers and queued work run on the same HTTP server task.
 static httpd_handle_t server;
 static atomic_bool send_pending;
-static char json[6144];
+static char json[10240];
+// Serialized HTTP handlers share one snapshot, keeping the ring buffers off the stack.
+static radar_status_t s;
 static trace_point_t trace_copy[RADAR_TRACE_SIZE];
-static char settings_action, training_action, led_action;
+static char settings_action, training_action, led_action, signature_action, stealth_action;
 
 static size_t render_status(void)
 {
-    radar_status_t s;
     radar_snapshot(&s);
     portal_status_t setup;
     portal_status(&setup);
     const detector_reading_t *r = &s.reading;
     size_t written = 0;
-    // All interpolated strings are internal constants or a formatted IPv4 address.
+    // User-set labels are restricted to the signature model's ASCII allowlist.
 #define APPEND(...) do {                                                      \
         int n = snprintf(json + written, sizeof(json) - written, __VA_ARGS__); \
         if (n < 0 || (size_t)n >= sizeof(json) - written) return 0;            \
@@ -74,7 +76,40 @@ static size_t render_status(void)
            "\"pin\":%u,\"brightness\":%u,\"heat\":%u,\"red\":%u,\"green\":%u,\"blue\":%u},",
            led.supported ? "true":"false", led.ok ? "true":"false", led.testing ? "true":"false",
            led.mode ? led.mode : "unavailable", led.pin, led.brightness, led.heat, led.red, led.green, led.blue);
-    APPEND("\"training\":{\"human\":%u,\"object\":%u,\"ready\":%s,\"mismatch\":%s,"
+    APPEND("\"mqtt\":%s,", radar_mqtt_ready() ? "true":"false");
+    const stealth_t *g = &s.stealth;
+    APPEND("\"linkId\":\"%08" PRIx32 "\",\"stealth\":{\"active\":%s,\"phase\":\"%s\","
+           "\"round\":%" PRIu32 ",\"remainingMs\":%" PRIu32 ",\"level\":%u,\"threshold\":%u,"
+           "\"score\":%u,\"peak\":%u},",
+           s.link_id, g->active ? "true":"false", g->phase ? g->phase : "idle", g->round,
+           g->remaining_ms, g->level, g->threshold, g->score, g->peak);
+    const signatures_status_t *q = &s.signatures;
+    APPEND("\"signatures\":{\"result\":\"%s\",\"busy\":%s,\"slot\":%u,\"progress\":%u,"
+           "\"match\":%u,\"similarity\":%u,\"alert\":%s,\"muted\":%s,\"mismatch\":%s,"
+           "\"sequence\":%" PRIu32 ",\"suppressed\":%" PRIu32 ",\"names\":[",
+           q->result ? q->result : "idle", q->busy ? "true":"false", q->slot, q->progress,
+           q->match, q->similarity, q->alert ? "true":"false", q->muted ? "true":"false",
+           s.signature_mismatch ? "true":"false", q->sequence, q->suppressed);
+    for (unsigned j = 0; j < SIGNATURE_SLOTS; ++j) APPEND("%s\"%.20s\"", j ? ",":"", q->names[j]);
+    APPEND("],\"counts\":[");
+    for (unsigned j = 0; j < SIGNATURE_SLOTS; ++j) APPEND("%s%u", j ? ",":"", q->counts[j]);
+    APPEND("]},\"fingerprint\":");
+    const spectrum_t *spectrum = &s.spectrum;
+    bool fresh = r->calibrated && r->online && !r->gap_reset && spectrum->count;
+    if (fresh) {
+        APPEND("[");
+        for (unsigned j = 0; j < DETECTOR_BANDS; ++j) APPEND("%s%u",j ? ",":"",spectrum->fingerprint[j]);
+        APPEND("]");
+    } else { APPEND("null"); }
+    APPEND(",\"micro\":[");
+    bool first = true;
+    for (unsigned j = 0; fresh && j < spectrum->count; ++j) {
+        micro_sample_t m = spectrum->samples[(spectrum->next + MICRO_CAPACITY - spectrum->count + j) % MICRO_CAPACITY];
+        if (s.uptime - m.at > 1050) continue;
+        APPEND("%s[%" PRIu64 ",%d]", first ? "":",", m.at, m.value);
+        first = false;
+    }
+    APPEND("],\"training\":{\"human\":%u,\"object\":%u,\"ready\":%s,\"mismatch\":%s,"
            "\"result\":\"%s\",\"target\":\"%s\",\"progress\":%u,\"prepMs\":%u,"
            "\"match\":\"%s\",\"similarity\":%u},\"events\":[",
            p->human_count, p->object_count, p->ready ? "true":"false", s.mismatch ? "true":"false",
@@ -83,9 +118,15 @@ static size_t render_status(void)
     for (unsigned i = 0; i < l->event_count; ++i) {
         activity_event_t e = l->events[i];
         APPEND("%s{\"id\":%" PRIu32 ",\"at\":%" PRIu64 ",\"type\":\"%s\",\"peak\":%u,"
-               "\"duration\":%" PRIu64 ",\"match\":\"%s\",\"interrupted\":%s}",
+               "\"duration\":%" PRIu64 ",\"match\":\"%s\",\"interrupted\":%s",
                i ? "," : "", e.id, e.at, e.type, e.peak, e.duration_ms,
                e.match ? e.match : "unknown", e.interrupted ? "true":"false");
+        if (!strcmp(e.type, "motion")) {
+            APPEND(",\"pulses\":%u,\"dna\":[", e.pulses);
+            for (unsigned j = 0; j < DETECTOR_BANDS; ++j) APPEND("%s%u", j ? ",":"", e.dna[j]);
+            APPEND("]");
+        }
+        APPEND("}");
     }
     APPEND("]}");
 #undef APPEND
@@ -175,7 +216,6 @@ bool radar_same_origin(httpd_req_t *req)
         *port = '\0';
     }
     if (portal_request(req)) return !strcmp(host, "192.168.4.1");
-    radar_status_t s;
     radar_snapshot(&s);
     return !strcasecmp(host, RADAR_HOST ".local") || !strcasecmp(host, RADAR_HOST) ||
            (s.ip[0] && !strcmp(host, s.ip));
@@ -228,6 +268,23 @@ static esp_err_t post(httpd_req_t *req)
                     (integer_in_range(pin, 38, 38) || integer_in_range(pin, 48, 48));
             if (valid) saved = radar_led_configure(pin->valueint, brightness->valueint);
         }
+    } else if (req->user_ctx == &stealth_action) {
+        cJSON *level = cJSON_GetObjectItemCaseSensitive(root, "level");
+        valid = valid && cJSON_GetArraySize(root) == 1 && integer_in_range(level, 0, 3);
+        if (valid) saved = radar_stealth(level->valueint);
+    } else if (req->user_ctx == &signature_action) {
+        const char *action = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(root, "action"));
+        cJSON *slot = cJSON_GetObjectItemCaseSensitive(root, "slot");
+        const char *name = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(root, "name"));
+        int fields = cJSON_GetArraySize(root);
+        valid = valid && action &&
+                ((fields == 1 && (!strcmp(action, "cancel") || !strcmp(action, "reset"))) ||
+                 (integer_in_range(slot, 1, SIGNATURE_SLOTS) &&
+                 ((fields == 2 && !strcmp(action, "clear")) ||
+                  (fields == 3 && !strcmp(action, "record") && name && *name &&
+                   strlen(name) <= SIGNATURE_NAME_MAX &&
+                   strspn(name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-") == strlen(name)))));
+        if (valid) saved = radar_signature(action, slot ? slot->valueint : 0, name ? name : "");
     } else if (req->user_ctx == &training_action) {
         const char *action = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(root, "action"));
         valid = valid && cJSON_GetArraySize(root) == 1 && action &&
@@ -294,7 +351,7 @@ void radar_http_start(void)
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.stack_size = 9216;
     config.max_open_sockets = MAX_CLIENTS;
-    config.max_uri_handlers = 14;
+    config.max_uri_handlers = 18;
     config.lru_purge_enable = true;
     config.send_wait_timeout = 2;
     config.recv_wait_timeout = 3;
@@ -306,6 +363,8 @@ void radar_http_start(void)
         {.uri = "/api/settings", .method = HTTP_POST, .handler = post, .user_ctx = (void *)&settings_action},
         {.uri = "/api/train", .method = HTTP_POST, .handler = post, .user_ctx = (void *)&training_action},
         {.uri = "/api/led", .method = HTTP_POST, .handler = post, .user_ctx = &led_action},
+        {.uri = "/api/signatures", .method = HTTP_POST, .handler = post, .user_ctx = &signature_action},
+        {.uri = "/api/stealth", .method = HTTP_POST, .handler = post, .user_ctx = &stealth_action},
         {.uri = "/api/calibrate", .method = HTTP_POST, .handler = post},
         {.uri = "/ws", .method = HTTP_GET, .handler = websocket, .is_websocket = true},
         {.uri = "/api/setup/status", .method = HTTP_GET, .handler = portal_status_get},

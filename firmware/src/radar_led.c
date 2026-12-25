@@ -13,6 +13,7 @@ typedef struct { uint8_t r, g, b; } rgb_t;
 typedef struct {
     detector_reading_t reading;
     uint64_t updated, test_until;
+    unsigned feedback;
     uint32_t generation;
     uint8_t pin, brightness;
 } led_input_t;
@@ -161,6 +162,15 @@ static void led_worker(void *arg)
             if (ramp > 1000) ramp = 2000 - ramp;
             unsigned pulse = online ? 24 + ramp * 76 / 1000 : 7 + ramp * 20 / 1000;
             level = (level * pulse + 99) / 100;
+        } else if (in.feedback != LIGHT_NORMAL) {
+            s.mode = in.feedback == LIGHT_GESTURE ? "gesture" : "stealth";
+            switch (in.feedback) {
+            case LIGHT_GESTURE: color = (rgb_t){140,255,255}; break;
+            case LIGHT_GREEN: color = (rgb_t){0,255,54}; break;
+            case LIGHT_YELLOW: color = (rgb_t){255,195,0}; break;
+            case LIGHT_RED: color = (rgb_t){255,8,2}; break;
+            default: color = (rgb_t){55,110,255}; break;
+            }
         } else {
             s.mode = "heatmap";
             color = heat_color(s.heat);
@@ -214,6 +224,13 @@ void radar_led_update(const detector_reading_t *reading)
     portEXIT_CRITICAL(&guard);
 }
 
+void radar_led_feedback(unsigned mode)
+{
+    portENTER_CRITICAL(&guard);
+    input.feedback = mode;
+    portEXIT_CRITICAL(&guard);
+}
+
 esp_err_t radar_led_configure(int pin, int brightness)
 {
     if (!valid(pin, brightness)) return ESP_ERR_INVALID_ARG;
@@ -258,6 +275,7 @@ radar_led_status_t radar_led_status(void)
 // The original ESP32 boards have no standard onboard addressable LED.
 void radar_led_init(void) {}
 void radar_led_update(const detector_reading_t *reading) { (void)reading; }
+void radar_led_feedback(unsigned mode) { (void)mode; }
 esp_err_t radar_led_configure(int pin, int brightness)
 {
     (void)pin;

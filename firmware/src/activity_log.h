@@ -14,6 +14,7 @@ typedef struct {
     const char *type, *match;
     uint8_t peak;
     bool interrupted;
+    uint8_t dna[DETECTOR_BANDS], pulses;
 } activity_event_t;
 
 /* Zero-initialize once per boot. All timestamps use the board's monotonic
@@ -29,6 +30,8 @@ typedef struct {
     uint32_t next_id, motion_id, scene_id;
     uint64_t motion_start, scene_start, lost_at;
     uint8_t motion_peak, scene_peak;
+    uint32_t spectrum[DETECTOR_BANDS], frames;
+    bool above;
     bool lost, calibrating, ready;
 } activity_log_t;
 

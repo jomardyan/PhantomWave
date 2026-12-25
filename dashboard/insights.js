@@ -20,6 +20,7 @@ const resultMessages={
   cleared:'Examples cleared.',save_error:'Save failed. The previous examples are still in use.'
 };
 function trainingBlock(){
+  if(state.signatures?.busy||state.stealth?.active)return 'Finish the active Lab session before training.';
   if(!lastPacket)return 'Waiting for the ESP32 to connect.';
   if(!state.training)return 'Update your ESP32 firmware to use motion training.';
   if(state.training.mismatch)return 'The router or channel changed. Reconnect to the original link or clear the examples and retrain.';
@@ -67,7 +68,7 @@ function renderLed(){
   $('ledForm').hidden=!available;$('ledLink').hidden=!available||!lastPacket;
   if(!available)return;
   const reading=lastPacket&&l.ok;
-  const desc=!lastPacket?'Offline':!l.ok?'Driver error':({calibration:'Calibrating',no_signal:'No signal',test:'RGB test',off:'Off',heatmap:l.heat+' / 100'})[l.mode]||'—';
+  const desc=!lastPacket?'Offline':!l.ok?'Driver error':({calibration:'Calibrating',no_signal:'No signal',test:'RGB test',off:'Off',heatmap:l.heat+' / 100',gesture:'Gesture',stealth:'Stealth'})[l.mode]||'—';
   document.documentElement.style.setProperty('--led-color',reading&&l.mode!=='off'?'rgb('+[l.red,l.green,l.blue].join(',')+')':'#687685');
   write('ledShort','LED '+(l.mode==='heatmap'&&reading?l.heat:desc));
   write('ledValue',desc);
@@ -194,6 +195,6 @@ function previewMetrics(s,now,phase){
   s.led={...p.led,testing,supported:true,ok:true,heat,red,green,blue,mode:testing?'test':!p.led.brightness?'off':isCal?'calibration':'heatmap'};
   s.training={...t,ready,match,similarity:match==='unknown'?0:84};
   return Object.assign(s,{stats:{...st},quality:Math.round(93+4*Math.sin(u/2900)),activeBands:s.bins.filter(n=>n>20).length,
-    sceneChanged:s.state==='changed',sceneScore:s.state==='changed'?69:Math.round(s.activity*.56),version:'2.0 · Demo',
+    sceneChanged:s.state==='changed',sceneScore:s.state==='changed'?69:Math.round(s.activity*.56),version:'3.0.0 · Demo',
     accepted:Math.floor(u/50),skipped:Math.floor(u/730),calibrationSamples:Math.round(2.4*s.progress)});
 }

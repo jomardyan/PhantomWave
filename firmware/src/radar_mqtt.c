@@ -26,10 +26,13 @@
 
 static const char *TAG = "radar_mqtt";
 static esp_mqtt_client_handle_t client;
-static char device_id[20], state_topic[48], availability_topic[48];
+static char device_id[20], state_topic[48], availability_topic[48], gesture_topic[48];
 
 typedef struct {
     bool valid, motion, presence, scene_changed;
+    bool alert;
+    uint32_t serial;
+    unsigned gesture;
     int activity, rssi, quality, scene_score;
     const char *match;  // Permanent label from pattern_label_name().
     int64_t updated_us;
@@ -42,14 +45,24 @@ static reading_t latest;
 static bool connected;
 static uint32_t generation;
 
+bool radar_mqtt_ready(void)
+{
+    portENTER_CRITICAL(&lock);
+    bool ready = connected;
+    portEXIT_CRITICAL(&lock);
+    return ready;
+}
+
 void radar_mqtt_update(bool valid, bool motion, bool presence, bool scene_changed,
-                       int activity, int rssi, int quality, int scene_score, const char *match)
+                       int activity, int rssi, int quality, int scene_score, const char *match,
+                       bool alert, uint32_t gesture_serial, unsigned gesture)
 {
     if (!RADAR_MQTT_URI[0]) return;
     const reading_t r = {
         .valid = valid, .motion = motion, .presence = presence,
         .scene_changed = scene_changed, .activity = activity, .rssi = rssi,
         .quality = quality, .scene_score = scene_score, .match = match,
+        .alert = alert, .serial = gesture_serial, .gesture = gesture,
         .updated_us = esp_timer_get_time(),
     };
     portENTER_CRITICAL(&lock);
@@ -72,6 +85,7 @@ static bool discover(void)
         const char *platform, *key, *name, *extra;
     } entities[] = {
         {"binary_sensor", "motion", "Motion", ",\"device_class\":\"motion\""},
+        {"binary_sensor", "alert", "Filtered motion", ",\"device_class\":\"motion\""},
         {"binary_sensor", "presence", "Recent motion", ""},
         {"binary_sensor", "scene_changed", "Scene change", ""},
         {"sensor", "activity", "Activity", ",\"state_class\":\"measurement\""},
@@ -105,9 +119,9 @@ static bool publish_reading(reading_t r)
     char payload[224];
     int n = snprintf(payload, sizeof(payload),
         "{\"motion\":\"%s\",\"presence\":\"%s\",\"scene_changed\":\"%s\","
-        "\"activity\":%d,\"rssi\":%d,\"quality\":%d,\"scene_score\":%d,\"match\":\"%s\"}",
+        "\"activity\":%d,\"rssi\":%d,\"quality\":%d,\"scene_score\":%d,\"match\":\"%s\",\"alert\":\"%s\"}",
         r.motion ? "ON" : "OFF", r.presence ? "ON" : "OFF",
-        r.scene_changed ? "ON" : "OFF", r.activity, r.rssi, r.quality, r.scene_score, r.match);
+        r.scene_changed ? "ON" : "OFF", r.activity, r.rssi, r.quality, r.scene_score, r.match, r.alert ? "ON":"OFF");
     return n > 0 && n < (int)sizeof(payload) &&
            esp_mqtt_client_publish(client, state_topic, payload, n, 0, 0) >= 0;
 }
@@ -116,7 +130,7 @@ static bool publish_reading(reading_t r)
 // data is ephemeral. Update binary transitions promptly and refresh at 1 Hz.
 static void publish_task(void *arg)
 {
-    uint32_t seen = 0;
+    uint32_t seen = 0, emitted = 0;
     int online = -1;
     int64_t last_sent = 0;
     reading_t previous = {0};
@@ -135,13 +149,21 @@ static void publish_task(void *arg)
                 continue;
             }
             seen = current;
+            emitted = r.serial; // Never trigger old gestures on reconnect.
             online = -1;
             continue;  // Read a fresh snapshot after discovery.
         }
 
         const int64_t now = esp_timer_get_time();
         const bool valid = r.valid && now - r.updated_us < 2500000;
-        const bool changed = previous.motion != r.motion || previous.presence != r.presence ||
+        if (emitted != r.serial) {
+            emitted = r.serial;
+            if (valid && r.gesture >= 1 && r.gesture <= 3) {
+                char code[2] = {(char)('0' + r.gesture), 0};
+                esp_mqtt_client_publish(client, gesture_topic, code, 1, 0, 0);
+            }
+        }
+        const bool changed = previous.alert != r.alert || previous.motion != r.motion || previous.presence != r.presence ||
                              previous.scene_changed != r.scene_changed || previous.match != r.match;
         if (valid && (online != 1 || changed || now - last_sent >= 1000000)) {
             if (!publish_reading(r)) continue;
@@ -170,6 +192,7 @@ void radar_mqtt_start(void)
     }
     snprintf(device_id, sizeof(device_id), "radar_%02x%02x%02x%02x%02x%02x",
              mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+    snprintf(gesture_topic, sizeof(gesture_topic), "lolisoft/%s/gesture", device_id);
     snprintf(state_topic, sizeof(state_topic), "lolisoft/%s/state", device_id);
     snprintf(availability_topic, sizeof(availability_topic), "lolisoft/%s/availability", device_id);
     const esp_mqtt_client_config_t config = {

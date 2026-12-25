@@ -2,6 +2,8 @@
 
 #include "detector.h"
 #include "pattern.h"
+#include "lab.h"
+#include "signatures.h"
 #include "activity_log.h"
 #include "esp_err.h"
 #include "esp_wifi_types.h"
@@ -24,6 +26,11 @@ typedef struct {
     uint8_t sensitivity, hold, channel;
     char ip[16];
     uint32_t session;
+    uint32_t link_id;
+    spectrum_t spectrum;
+    stealth_t stealth;
+    signatures_status_t signatures;
+    bool signature_mismatch;
     activity_log_t log;
     pattern_status_t training;
     uint16_t prep_ms;
@@ -34,6 +41,8 @@ typedef struct {
 void radar_snapshot(radar_status_t *out);
 unsigned radar_trace(trace_point_t *out, uint32_t *session);
 esp_err_t radar_train(const char *action);
+esp_err_t radar_signature(const char *action, int slot, const char *name);
+esp_err_t radar_stealth(int level);
 esp_err_t radar_save_settings(uint8_t sensitivity, uint8_t hold);
 void radar_calibrate(void);
 void radar_http_start(void);

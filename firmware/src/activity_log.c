@@ -60,6 +60,9 @@ static void motion_update(activity_log_t *log, uint64_t now,
         log->motion_id = append(log, now, "motion")->id;
         log->motion_start = now;
         log->motion_peak = 0;
+        memset(log->spectrum, 0, sizeof(log->spectrum));
+        log->frames = 0;
+        log->above = false;
         log->has_motion = true;
         ++log->motion_count;
     }
@@ -77,6 +80,17 @@ static void motion_update(activity_log_t *log, uint64_t now,
         start->duration_ms = elapsed;
         start->peak = log->motion_peak;
         start->match = result;
+        if (r->motion && log->frames < 10000000) {
+            ++log->frames;
+            for (unsigned i = 0; i < DETECTOR_BANDS; ++i) {
+                log->spectrum[i] += r->bands[i];
+                start->dna[i] = (log->spectrum[i] + log->frames / 2) / log->frames;
+            }
+            if (!log->above && r->activity >= r->threshold) {
+                log->above = true;
+                if (start->pulses < 255) ++start->pulses;
+            } else if (r->activity * 10 < r->threshold * 7) log->above = false;
+        }
     }
     if (!r->motion) {
         // The classifier can revise a tentative match on the falling edge.

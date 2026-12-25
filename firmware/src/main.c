@@ -43,6 +43,16 @@ typedef struct {
 // Only summary features are persisted. Samples stay in RAM. The pending copy
 // stays immutable until the low priority flash writer releases status.saving.
 static saved_patterns_t saved_patterns, pending_patterns;
+typedef struct {
+    uint32_t link;
+    signatures_model_t model;
+} saved_signatures_t;
+static signatures_t sig;
+static saved_signatures_t saved_sig, pending_sig;
+static bool sig_saving, sig_error;
+static uint64_t gesture_until;
+static uint32_t gesture_serial;
+static uint8_t gesture_slot;
 
 typedef struct {
     int8_t iq[128];
@@ -90,6 +100,10 @@ static void load_patterns(void)
     nvs_handle_t config;
     size_t size = sizeof(saved_patterns);
     if (nvs_open("radar", NVS_READONLY, &config) == ESP_OK) {
+        size_t bytes = sizeof(saved_sig);
+        if (nvs_get_blob(config, "signatures", &saved_sig, &bytes) != ESP_OK ||
+            bytes != sizeof(saved_sig) || !signatures_model_valid(&saved_sig.model))
+            memset(&saved_sig, 0, sizeof(saved_sig));
         if (nvs_get_blob(config, "examples", &saved_patterns, &size) != ESP_OK ||
             size != sizeof(saved_patterns) || !pattern_model_valid(&saved_patterns.model)) {
             memset(&saved_patterns, 0, sizeof(saved_patterns));
@@ -97,10 +111,12 @@ static void load_patterns(void)
         nvs_close(config);
     }
     pattern_init(&matcher, saved_patterns.channel ? &saved_patterns.model : NULL);
+    signatures_init(&sig, saved_sig.link ? &saved_sig.model : NULL);
 }
 
 static void check_binding(void)
 {
+    status.signature_mismatch = saved_sig.link && status.link_id != saved_sig.link;
     status.mismatch = status.channel && saved_patterns.channel &&
         (saved_patterns.channel != status.channel || memcmp(saved_patterns.router, bssid, 6));
 }
@@ -109,15 +125,25 @@ static void persist_task(void *arg)
 {
     for (;;) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        // UI commands serialize model changes. Never hold model_lock during a flash write.
+        xSemaphoreTake(model_lock, portMAX_DELAY);
+        bool signature = sig_saving;
+        xSemaphoreGive(model_lock);
         nvs_handle_t config;
         esp_err_t err = nvs_open("radar", NVS_READWRITE, &config);
         if (err == ESP_OK) {
-            err = nvs_set_blob(config, "examples", &pending_patterns, sizeof(pending_patterns));
+            err = signature ? nvs_set_blob(config, "signatures", &pending_sig, sizeof(pending_sig)) :
+                              nvs_set_blob(config, "examples", &pending_patterns, sizeof(pending_patterns));
             if (err == ESP_OK) err = nvs_commit(config);
             nvs_close(config);
         }
         xSemaphoreTake(model_lock, portMAX_DELAY);
-        if (err == ESP_OK) {
+        if (signature) {
+            sig_error = err != ESP_OK;
+            if (!sig_error) saved_sig = pending_sig;
+            else signatures_init(&sig, saved_sig.link ? &saved_sig.model : NULL);
+            sig_saving = false;
+        } else if (err == ESP_OK) {
             saved_patterns = pending_patterns;
             training_message = saved_patterns.channel ? "accepted" : "cleared";
         } else {
@@ -128,6 +154,16 @@ static void persist_task(void *arg)
         status.saving = false;
         xSemaphoreGive(model_lock);
     }
+}
+
+static void save_sig(void)
+{
+    pending_sig.model = sig.model;
+    pending_sig.link = 0;
+    for (unsigned i = 0; i < SIGNATURE_SLOTS; ++i)
+        if (sig.model.counts[i]) pending_sig.link = status.link_id;
+    sig_saving = true;
+    xTaskNotifyGive(storage_task);
 }
 
 static void persist_patterns(bool clear)
@@ -143,6 +179,10 @@ static void persist_patterns(bool clear)
 
 static void cancel_capture(const char *reason)
 {
+    status.spectrum.count = status.spectrum.next = 0;
+    signatures_cancel(&sig);
+    gesture_until = 0;
+    stealth_stop(&status.stealth, "signal", now_ms());
     if (prepare || matcher.status.recording) training_message = reason;
     prepare = PATTERN_UNKNOWN;
     pattern_cancel(&matcher);
@@ -151,7 +191,21 @@ static void cancel_capture(const char *reason)
 static void process_frame(uint32_t time)
 {
     detector_reading_t r = detector_read(&detector, time);
-    if (!r.online || !r.calibrated || status.mismatch || status.saving) return;
+    uint64_t now = now_ms();
+    uint64_t sample_ms = now - ((uint32_t)now - time);
+    lab_sample(&status.spectrum, &detector, sample_ms);
+    stealth_tick(&status.stealth, &r, sample_ms, true);
+    if (!r.online || !r.calibrated || status.saving || sig_saving) return;
+    if (!status.signature_mismatch && !prepare && !matcher.status.recording && !status.stealth.active) {
+        uint32_t previous = sig.status.sequence;
+        if (signatures_push(&sig, &r, time)) save_sig();
+        if (sig.status.sequence != previous && sig.status.match && sig.status.match <= 3) {
+            gesture_until = now + 900;
+            gesture_slot = sig.status.match;
+            ++gesture_serial;
+        }
+    }
+    if (status.mismatch || sig.status.busy || sig_saving) return;
     if (prepare && now_ms() >= capture_at) {
         if (r.unstable || r.quality < 60 || !pattern_start(&matcher, prepare, time)) {
             training_message = "poor_signal";
@@ -196,6 +250,18 @@ static void refresh(void)
     if (status.reading.calibrated && (!r.online || !r.calibrated)) cancel_capture("poor_signal");
     status.state = next;
     status.reading = r;
+    stealth_tick(&status.stealth, &r, status.uptime, false);
+    status.signatures = signatures_read(&sig, (uint32_t)status.uptime);
+    if (sig_saving) {
+        status.signatures.result = "saving";
+        status.signatures.busy = true;
+    } else if (sig_error) status.signatures.result = "save_error";
+    if (status.signature_mismatch || r.unstable || !r.calibrated || !r.online ||
+        status.stealth.active || prepare || matcher.status.recording || status.signatures.busy) {
+        status.signatures.match = status.signatures.similarity = 0;
+        status.signatures.alert = r.online && r.calibrated && r.motion;
+        status.signatures.muted = false;
+    }
     status.training = pattern_read(&matcher, (uint32_t)status.uptime);
     status.prep_ms = prepare && capture_at > status.uptime ? capture_at - status.uptime : 0;
     if (prepare) {
@@ -203,7 +269,7 @@ static void refresh(void)
         status.training.result = "preparing";
     } else if (status.saving) status.training.result = "saving";
     else if (training_message) status.training.result = training_message;
-    if (status.mismatch || status.saving || prepare || status.training.recording ||
+    if (status.mismatch || status.saving || prepare || status.training.recording || status.signatures.busy ||
         !r.online || !r.calibrated || r.unstable) {
         status.training.match = PATTERN_UNKNOWN;
         status.training.similarity = 0;
@@ -214,12 +280,52 @@ static void refresh(void)
     sample_trace();
 }
 
+esp_err_t radar_stealth(int level)
+{
+    xSemaphoreTake(model_lock, portMAX_DELAY);
+    bool ok = false;
+    if (!level) {
+        stealth_stop(&status.stealth, "stopped", now_ms());
+        ok = true;
+    } else if (!prepare && !matcher.status.recording && !status.saving && !sig_saving && !sig.status.busy) {
+        ok = stealth_start(&status.stealth, &status.reading, level, now_ms());
+        if (ok) signatures_cancel(&sig);
+    }
+    refresh();
+    xSemaphoreGive(model_lock);
+    return ok ? ESP_OK : ESP_ERR_INVALID_STATE;
+}
+
+esp_err_t radar_signature(const char *action, int slot, const char *name)
+{
+    xSemaphoreTake(model_lock, portMAX_DELAY);
+    bool ok = false;
+    if (!prepare && !matcher.status.recording && !status.saving && !sig_saving && !status.stealth.active) {
+        if (!strcmp(action, "reset") && !sig.status.busy) {
+            signatures_init(&sig, NULL);
+            sig.status.result = "cleared";
+            ok = true;
+            save_sig();
+        } else if (!status.signature_mismatch && (strcmp(action, "record") ||
+                  (status.link_id && status.reading.online && status.reading.calibrated &&
+                   !status.reading.unstable && status.reading.quality >= 60 && status.reading.rate_hz >= 10))) {
+            ok = signatures_command(&sig, action, slot, name, (uint32_t)now_ms());
+            if (ok && !strcmp(action, "clear")) save_sig();
+            if (ok && !strcmp(action, "record")) pattern_cancel(&matcher);
+        }
+        if (ok) sig_error = false;
+    }
+    refresh();
+    xSemaphoreGive(model_lock);
+    return ok ? ESP_OK : ESP_ERR_INVALID_STATE;
+}
+
 esp_err_t radar_train(const char *action)
 {
     esp_err_t err = ESP_ERR_INVALID_STATE;
     xSemaphoreTake(model_lock, portMAX_DELAY);
-    bool busy = prepare || matcher.status.recording;
-    if (!status.saving && !strcmp(action, "cancel")) {
+    bool busy = prepare || matcher.status.recording || sig_saving || sig.status.busy || status.stealth.active;
+    if (!status.saving && (prepare || matcher.status.recording) && !strcmp(action, "cancel")) {
         cancel_capture("cancelled");
         err = ESP_OK;
     } else if (!status.saving && !busy && !strcmp(action, "reset")) {
@@ -231,6 +337,7 @@ esp_err_t radar_train(const char *action)
                !status.reading.unstable && status.reading.quality >= 60 &&
                (!strcmp(action, "human") || !strcmp(action, "object"))) {
         pattern_cancel(&matcher);
+        signatures_cancel(&sig);
         training_message = NULL;
         prepare = !strcmp(action, "human") ? PATTERN_HUMAN : PATTERN_OBJECT;
         capture_at = now_ms() + 3000;
@@ -239,6 +346,20 @@ esp_err_t radar_train(const char *action)
     refresh();
     xSemaphoreGive(model_lock);
     return err;
+}
+
+static unsigned feedback(void)
+{
+    const stealth_t *g = &status.stealth;
+    if (g->active) {
+        if (status.uptime < g->start) return LIGHT_READY;
+        return status.reading.activity * 10 >= g->threshold * 7 ? LIGHT_YELLOW : LIGHT_GREEN;
+    }
+    if (g->finish && status.uptime - g->finish < 3000) {
+        if (!strcmp(g->phase, "detected")) return LIGHT_RED;
+        if (!strcmp(g->phase, "clear")) return LIGHT_GREEN;
+    }
+    return status.uptime < gesture_until ? LIGHT_GESTURE : LIGHT_NORMAL;
 }
 
 static void sensor_task(void *arg)
@@ -259,17 +380,22 @@ static void sensor_task(void *arg)
         refresh();
         detector_reading_t r = status.reading;
         const char *match = pattern_label_name(status.training.match);
+        unsigned light = feedback();
+        bool alert = status.signatures.alert;
+        uint32_t serial = gesture_serial;
+        unsigned slot = gesture_slot;
         int rssi = status.rssi;
         uint32_t now = (uint32_t)status.uptime;
         xSemaphoreGive(model_lock);
         if (now - led_at >= 100) {
             led_at = now;
+            radar_led_feedback(light);
             radar_led_update(&r);
         }
         if (now - published >= 250) {
             published = now;
             radar_mqtt_update(r.online && r.calibrated, r.motion, r.presence, r.changed,
-                              r.activity, rssi, r.quality, r.scene_score, match);
+                              r.activity, rssi, r.quality, r.scene_score, match, alert, serial, slot);
         }
     }
 }
@@ -313,6 +439,10 @@ static void load_settings(void)
 
 esp_err_t radar_save_settings(uint8_t sensitivity, uint8_t hold)
 {
+    xSemaphoreTake(model_lock, portMAX_DELAY);
+    bool busy = status.stealth.active || sig.status.busy || prepare || matcher.status.recording;
+    xSemaphoreGive(model_lock);
+    if (busy) return ESP_ERR_INVALID_STATE;
     nvs_handle_t config;
     esp_err_t err = nvs_open("radar", NVS_READWRITE, &config);
     if (err != ESP_OK) return err;
@@ -340,6 +470,18 @@ static void set_link(const wifi_ap_record_t *ap, const esp_netif_ip_info_t *addr
     model_generation = ++radio_generation;
     portEXIT_CRITICAL(&radio_lock);
     status.channel = ap ? ap->primary : 0;
+    status.link_id = 0;
+    uint8_t station[6];
+    if (ap && esp_wifi_get_mac(WIFI_IF_STA, station) == ESP_OK) {
+        // A non-secret namespace for per-link local settings. Never expose a raw MAC.
+        uint32_t key = 2166136261u;
+        for (unsigned i = 0; i < 6; ++i) {
+            key = (key ^ station[i]) * 16777619u;
+            key = (key ^ ap->bssid[i]) * 16777619u;
+        }
+        status.link_id = (key ^ status.channel) * 16777619u;
+        if (!status.link_id) status.link_id = 1;
+    }
     check_binding();
     cancel_capture("poor_signal");
     status.rssi = ap ? ap->rssi : 0;

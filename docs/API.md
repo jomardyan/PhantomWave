@@ -6,17 +6,19 @@ Use the board’s LAN address in your client. For example, run `curl http://rada
 
 | Interface | Purpose |
 | --- | --- |
-| `GET /api/status` | Read a v2 JSON snapshot with uptime, state, activity, threshold, RSSI, rate, bands, quality, scene, counters, training, LED and recent events. |
+| `GET /api/status` | Read a v3 JSON snapshot with uptime, state, activity, threshold, RSSI, rate, bands, quality, scene, counters, training, LED and recent events. |
 | `GET /api/history` | Read `session` and up to 120 `points` ordered oldest first at roughly 500 ms intervals. Each point is `[uptime_ms, activity, rssi_dBm, samples_per_second]`. Activity −1 or RSSI 0 indicates an unavailable value. The parallel `heat` array has 24 band scores per point, or `null` during gaps. |
 | `WS /ws` | Get a snapshot approximately four times per second. The browser falls back to HTTP polling. |
 | `POST /api/calibrate` | Send `{}` to start a new baseline. |
 | `POST /api/settings` | Send `{"sensitivity":65,"hold":30}` to save both settings. |
 | `POST /api/train` | Send `{"action":"human"}` or `{"action":"object"}` to begin the countdown. Use `{"action":"cancel"}` to stop an attempt or `{"action":"reset"}` to erase both groups. Monitor `training.result` for the outcome. |
+| `POST /api/stealth` | Send `{"level":2}` for standard, 1 for easy, 3 for expert or 0 to stop. A five-second countdown precedes a 20-second round. |
+| `POST /api/signatures` | Send `{"action":"record","slot":1,"name":"Double wave"}`. Use slots 1–3 for gestures or 4–6 for disturbances. Also accepts `{"action":"cancel"}`, `{"action":"clear","slot":1}` or `{"action":"reset"}` to clear both libraries. |
 | `POST /api/led` | Send `{"pin":48,"brightness":25}` to save the pin (38 or 48) and brightness (0–100), or `{"test":true}` to start the RGB test. |
 | `POST /api/setup/start`, `POST /api/setup/stop` | Send `{}` on the normal LAN to open or close setup. |
 | `GET /api/setup/status`, `GET /api/setup/scan`, `POST /api/setup/wifi` | Available only through the setup hotspot. The Wi-Fi form submits an SSID and password as JSON. |
 
-POST requests require `Content-Type: application/json`. Browser requests and WebSockets require a matching origin. Use the board IP or `radar.local` on the LAN. A malformed dashboard command returns HTTP 400. An unavailable action, such as training before calibration or testing an unsupported LED, returns 409. See [MQTT and Home Assistant](MQTT.md) for the optional eight-entity local broker integration. It is disabled in the supplied images.
+POST requests require `Content-Type: application/json`. Browser requests and WebSockets require a matching origin. Use the board IP or `radar.local` on the LAN. A malformed dashboard command returns HTTP 400. An unavailable action, such as training before calibration or testing an unsupported LED, returns 409. See [MQTT and Home Assistant](MQTT.md) for the optional nine-entity local broker integration. It is disabled in the supplied images.
 
 ## Snapshot fields for `/api/status` and `/ws`
 
@@ -27,6 +29,17 @@ POST requests require `Content-Type: application/json`. Browser requests and Web
 | `stats` | `motions` and `changes` count starts. `motionMs` includes the current `activeMs`. Subtract `lastMotion` from `uptime` for the age in ms. It is null until first motion. |
 | `training` | `human` and `object` counts, `ready`, `mismatch`, `result`, `target`, `prepMs`, `progress`, `match` and `similarity`. Matches are `human`, `object` or `unknown`. |
 | `led` | `supported`, `ok`, `testing`, `mode`, `pin`, `brightness`, `heat` and unscaled `red`, `green`, `blue` values. |
+| `linkId`, `mqtt` | Eight hex characters label the board, access point and channel combination. The label is for grouping local data. The Boolean flag reports an active broker connection. |
+| `fingerprint` | 24 slow, normalized amplitudes scaled by 100 and clipped to 0–255. Unavailable samples return `null`. |
+| `micro` | Up to 32 pairs of `[uptime_ms, signed_contrast]` within the last 1,050 ms, or an empty array. Contrast is the difference of the summed fast-minus-slow residuals in the two band groups, multiplied by 10,000 and divided by 24. Deduplicate overlapping windows by timestamp within a session. |
+| `stealth` | `active`, `round`, `level`, `threshold`, `remainingMs`, `peak`, `score` (0–1,000) and `phase`. Phases are `idle`, `ready`, `playing`, `clear`, `detected`, `stopped` and `signal` for interrupted rounds. |
+| `signatures` | Capture state, match and filtered alert details as described below. |
 | `session`, `events` | Newest first. Update each record by boot session and event `id` as `peak`, `duration`, `match` and `interrupted` can change. Event `at` is uptime in ms and `duration` is in ms. |
 
-Event `type` pairs are `motion` / `idle`, `changed` / `restored`, `calibrating` / `calibrated` and `no_signal` / `recovered`. An interrupted episode may lack a closing event. Count starts to avoid counting the same movement twice.
+Event `type` pairs are `motion` / `idle`, `changed` / `restored`, `calibrating` / `calibrated` and `no_signal` / `recovered`. An interrupted episode may lack a closing event. Count starts to avoid counting the same movement twice. A `motion` entry also includes `pulses` and `dna`, a 24-element array of mean band activity values (0–100).
+
+## Recording a gesture or disturbance
+
+Use a name of 1–20 ASCII letters, digits, spaces, hyphens or underscores. Send a flat JSON object smaller than 128 bytes. A successful response acknowledges the command. Watch `signatures.busy`, `slot`, `progress` and `result` through the three-second preparation and eight-second recording. Wait for `accepted` after saving before starting the next example. A weak sample or poor signal requires a retry. The board keeps three examples for each of the six slots in the order shown by `names` and `counts`. Use index zero for slot 1. Check `mismatch` before using a library on a different link.
+
+A `match` value of 0 means no match. For a new match, read the slot number and `similarity` (0–100) once per `sequence` change. Start with the current sequence when connecting or after a new boot to avoid repeating an old action. `alert` reports filtered motion. The `muted` flag and `suppressed` count describe recognized disturbances. Filtering can delay a decision by up to four seconds. The raw state, presence and event history remain available.

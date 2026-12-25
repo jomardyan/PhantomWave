@@ -59,6 +59,19 @@ def capture(out):
         page.mouse.move(0, 0)
         screen("mobile-motion-dashboard.png", ".field", padding=14)
 
+        page.set_viewport_size({"width": 1392, "height": 1030})
+        page.click('nav a[href="#lab"]')
+        page.mouse.move(0, 0)
+        page.wait_for_timeout(300)
+        page.screenshot(path=out / "signal-lab.png", full_page=True, animations="disabled")
+        page.click('[href="#lab/replay"]')
+        expect(page.locator("#playClip")).to_be_enabled()
+        page.wait_for_timeout(750)
+        page.screenshot(path=out / "ghost-replay.png", full_page=True, animations="disabled")
+        page.select_option("#labSwitch", "painting")
+        expect(page.locator("#lab-painting")).to_be_visible()
+        page.wait_for_timeout(450)
+        page.screenshot(path=out / "light-painting.png", full_page=True, animations="disabled")
         page.set_viewport_size({"width": 1190, "height": 1300})
         page.click('nav a[href="#events"]')
         page.mouse.move(0, 0)
@@ -85,7 +98,8 @@ if __name__ == "__main__":
         subprocess.run([sys.executable, "tests/portal_test.py", "--screenshots", folder],
                        cwd=ROOT, check=True)
         for name in ("dashboard", "wifi-csi-heatmap", "esp32-router-placement", "mobile-motion-dashboard",
-                     "motion-event-log", "esp32-s3-rgb-led", "motion-training", "wifi-setup"):
+                     "motion-event-log", "esp32-s3-rgb-led", "motion-training", "wifi-setup",
+                     "signal-lab", "ghost-replay", "light-painting"):
             source = "portal" if name == "wifi-setup" else name
             shutil.copyfile(out / f"{source}.png", DOCS / f"{name}.png")
             print(name)

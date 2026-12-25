@@ -1,6 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const paths = {
+  lab:'M9 3h6m-5 0v7L4 19a1.5 1.5 0 0 0 1.3 2h13.4a1.5 1.5 0 0 0 1.3-2l-6-9V3M8 14h8m-5 3h.1',
   learn:'M3 9 12 4l9 5-9 5zM6 11v6q6 5 12 0v-6m3-2v7',
   person:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v2',
   record:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
@@ -56,14 +57,16 @@ function day(t){return new Date(t).toLocaleDateString('en-GB',{day:'numeric',mon
 function duration(t){return Math.floor(t/3600)+'h '+Math.floor(t/60%60)+'m '+Math.floor(t%60)+'s';}
 function navigate(){
   $('toast').hidden=true;
-  section=inPortal?'portal':['events','training','settings','wifi'].includes(location.hash.slice(1))?location.hash.slice(1):'overview';
-  for (const id of ['overview','events','training','settings','wifi','portal']) $(id).hidden=section!==id;
+  const route=location.hash.slice(1).split('/')[0];
+  section=inPortal?'portal':['lab','events','training','settings','wifi'].includes(route)?route:'overview';
+  for (const id of ['overview','lab','events','training','settings','wifi','portal']) $(id).hidden=section!==id;
   for(const a of document.querySelectorAll('nav a')) {
     if(a.hash==='#'+section)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   }
   window.scrollTo(0,0);
   if(section==='settings'){if(!dirty)fillSettings(state.sensitivity,state.hold);info();}
   if(section==='events') renderEvents();
+  if(!inPortal)RadarLab.route(section);
   if(!inPortal)renderInsights();
   drawCharts();
 }
@@ -176,7 +179,8 @@ function addEvents(list,boot){
     const time=boot+e.at;
     const key=e.id!=null&&state.session!=null?state.session+'-'+e.id:null;
     const prev=events.find(v=>key?v.key===key:v.at===e.at&&v.type===e.type&&Math.abs(v.time-time)<5000);
-    const evt={key,time,at:e.at,type:e.type,peak:e.peak,match:e.match||'unknown',duration:e.duration||0,interrupted:!!e.interrupted};
+    const evt={key,time,at:e.at,type:e.type,peak:e.peak,match:e.match||'unknown',duration:e.duration||0,interrupted:!!e.interrupted,
+      dna:Array.isArray(e.dna)&&e.dna.length===24?e.dna.slice():null,pulses:e.pulses||0,link:state.linkId};
     if(prev){
       if(prev.peak!==evt.peak||prev.match!==evt.match||prev.duration!==evt.duration||prev.interrupted!==evt.interrupted){
         if(prev.match!==evt.match||prev.interrupted!==evt.interrupted)lastLogSave=0;
@@ -210,7 +214,8 @@ function renderState(){
   write('score',validSignal()?s.activity:'—');write('threshold',s.threshold);
   write('board',s.board||'ESP32');write('channel','Channel '+(s.channel||'—'));
   write('rssi',online&&s.rssi?s.rssi:'—');write('rate',online?+s.pps.toFixed(1):'—');
-  $('calibrate').disabled=!validSignal()||trainingBusy();$('save').disabled=!online||trainingBusy();
+  const busy=trainingBusy()||s.signatures?.busy||s.stealth?.active;
+  $('calibrate').disabled=!validSignal()||!!busy;$('save').disabled=!online||!!busy;
   $('notice').hidden=!['no_signal','offline'].includes(k);
   if(!$('notice').hidden)write('notice',k==='offline'?'The ESP32 stopped responding. Check its power and Wi-Fi. Reconnecting automatically…':'Too few CSI samples. Check the 2.4 GHz connection and that your gateway answers ping requests.');
   write('source',demo?'Simulated CSI data':'Wi-Fi CSI · '+(s.ip||'Awaiting device'));
@@ -218,6 +223,7 @@ function renderState(){
   if(!demo)$('hotspot').disabled=!online;
   if(section==='settings')info();
   renderInsights();
+  RadarLab.update();
 }
 async function loadTrace(session,boot){
   try{
@@ -231,7 +237,7 @@ async function loadTrace(session,boot){
       const b=a>=0&&Array.isArray(bands)&&bands.length===24&&bands.every(v=>Number.isFinite(v)&&v>=0&&v<=100)?bands:null;
       if(!historyData.some(v=>Math.abs(v.t-t)<250))points.push({t,a:a<0?null:a,r:r||null,p,b});
     }
-    historyData=historyData.concat(points).sort((a,b)=>a.t-b.t);drawCharts();
+    historyData=historyData.concat(points).sort((a,b)=>a.t-b.t);drawCharts();RadarLab.update();
   }catch{}
 }
 function receive(s,now=Date.now()){
@@ -301,9 +307,9 @@ function simulated(now){
   }
   if(k==='motion'&&simEntries.length)simEntries[0].peak=Math.max(a,simEntries[0].peak);
   const bins=Array.from({length:24},(_,i)=>Math.round(clamp(a*(.25+.8*(.5+.5*Math.sin(i*1.1+t*.67))**2+.25*rand(i+t*.01)),0,100)));
-  return previewMetrics({state:k,activity:isCal?0:a,threshold,progress:isCal?Math.floor((now-simCalibration)/120):100,uptime:u,board:'ESP32-S3',
+  return RadarLab.preview(previewMetrics({state:k,activity:isCal?0:a,threshold,progress:isCal?Math.floor((now-simCalibration)/120):100,uptime:u,board:'ESP32-S3',
     channel:6,ip:'',rssi:Math.round(-53+2.4*Math.sin(t*.73)+1.2*Math.cos(t*2.7)+rand(t)*2),pps:Math.round(20+Math.sin(t*1.3)*.65+rand(t)-.5),
-    sensitivity:state.sensitivity,hold:state.hold,presence:!isCal&&now-simLast<state.hold*1000,bins,events:simEntries},now,phase);
+    sensitivity:state.sensitivity,hold:state.hold,presence:!isCal&&now-simLast<state.hold*1000,bins,events:simEntries},now,phase),now);
 }
 function simTick(){const now=Date.now();receive(simulated(now),now);}
 function startDemo(){

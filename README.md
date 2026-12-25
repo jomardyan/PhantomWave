@@ -2,7 +2,7 @@
 
 Build a **camera-free motion sensor** with one ESP32 or ESP32-S3 and your existing 2.4 GHz router. Lolisoft WiFi Radar uses Wi-Fi Channel State Information (CSI) to detect movement, measure lasting changes in a room and display activity in a local web dashboard.
 
-[Quick start](#quick-start) · [Heatmap and placement](#wi-fi-csi-heatmap-and-router-placement) · [Motion training](#train-the-sensor-to-compare-walking-and-object-movement) · [Home Assistant](#home-assistant-mqtt-and-local-api) · [Release notes](docs/releases/v2.0.0.md) · [MIT license](LICENSE)
+[Quick start](#quick-start) · [Signal Lab](#signal-lab) · [Heatmap and placement](#wi-fi-csi-heatmap-and-router-placement) · [Motion training](#train-the-sensor-to-compare-walking-and-object-movement) · [Home Assistant](#home-assistant-mqtt-and-local-api) · [Release notes](docs/releases/v3.0.0.md) · [MIT license](LICENSE)
 
 ![Lolisoft WiFi Radar dashboard showing a motion event, signal activity above the threshold, a walking match and Wi-Fi sample quality](docs/dashboard.png)
 
@@ -10,7 +10,7 @@ Build a **camera-free motion sensor** with one ESP32 or ESP32-S3 and your existi
 
 ## Quick start
 
-**Try the dashboard without hardware.** Download `lolisoft-wifi-radar-v2.0.0-demo.html` from the release assets and open it in a browser. From a Git checkout, run `python tools/pack.py` and open `WiFi Radar.html`.
+**Try the dashboard without hardware.** Download `lolisoft-wifi-radar-v3.0.0-demo.html` from the release assets and open it in a browser. Choose **Lab** to explore the ten experiments with simulated signals. From a Git checkout, run `python tools/pack.py` and open `WiFi Radar.html`.
 
 **Build the sensor.** You need a board with at least 4 MB of flash, a USB data cable and a 2.4 GHz Wi-Fi network. For consistent sampling, the gateway should answer pings. Once configured, the board runs without a PC, cloud service or internet connection.
 
@@ -21,8 +21,8 @@ Build a **camera-free motion sensor** with one ESP32 or ESP32-S3 and your existi
 
 ### Flash the ESP32 firmware
 
-1. Download **`lolisoft-wifi-radar-v2.0.0.zip`** from GitHub Releases. The named ZIP includes both firmware builds. GitHub’s automatic source archives require a [source build](#rebuild-from-source).
-2. Compare the ZIP’s SHA-256 hash with `SHA256SUMS.txt` and extract it. On Windows, use `Get-FileHash .\lolisoft-wifi-radar-v2.0.0.zip -Algorithm SHA256`.
+1. Download **`lolisoft-wifi-radar-v3.0.0.zip`** from GitHub Releases. The named ZIP includes both firmware builds. GitHub’s automatic source archives require a [source build](#rebuild-from-source).
+2. Compare the ZIP’s SHA-256 hash with `SHA256SUMS.txt` and extract it. On Windows, use `Get-FileHash .\lolisoft-wifi-radar-v3.0.0.zip -Algorithm SHA256`.
 3. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and connect the board. On dual-port ESP32-S3 boards, use **COM** or **UART**. Back up anything you need first. Flashing replaces the bootloader, partition table and application.
 
 From the extracted folder, run **only the command for your chip**. Replace `COM3` with your serial port.
@@ -51,6 +51,26 @@ uv run --with esptool==5.7.0 tools/flash.py --chip esp32 --port COM3
   <img src="docs/wifi-setup.png" width="205" alt="Phone connected to the ESP32 setup hotspot with a sample 2.4 GHz network selected">
   <img src="docs/mobile-motion-dashboard.png" width="244" alt="Mobile dashboard displaying a motion alert and the Calibrate button">
 </p>
+
+## Signal Lab
+
+Open **Lab** in the v3 dashboard for ten Wi-Fi sensing experiments. They use the same ESP32 and router. After [calibration](#wi-fi-csi-heatmap-and-router-placement), walk through the signal path, wait for the room to settle, then open **Ghost Replay** and watch the 24 bands change in slow motion.
+
+![Signal Lab dashboard with ten ESP32 Wi-Fi CSI experiments for replay, gesture control, room surveys and generative art](docs/signal-lab.png)
+
+| What you can try | Tools |
+| --- | --- |
+| Compare two walks | **Ghost Replay** overlays recordings up to a minute long. **Motion DNA** compares the band patterns, duration, peak and rhythm of motion events. |
+| Survey a room | **Room memory** compares quiet states such as a door open or closed. **Sensitivity map** scores a walk at each spot you choose. |
+| Teach the ESP32 | **Gesture control** recognizes up to three short actions. **Environmental learning** can filter familiar disturbances from alerts while preserving the original motion log. |
+| Explore the detection limit | **Micro-motion** plots repeating signal changes. **Stealth challenge** gives you 20 seconds to cross the link undetected. |
+| Make signal art | **Wi-Fi Sculpture** turns recent CSI into five interactive 3D views. **Light painting** creates a downloadable 3840 × 2560 PNG. |
+
+| Ghost Replay | Light painting |
+| --- | --- |
+| ![Ghost Replay activity trace with playback controls and an interactive 3D view of Wi-Fi frequency bands](docs/ghost-replay.png) | ![Wi-Fi Light painting preview generated from recorded band activity with style and palette controls](docs/light-painting.png) |
+
+The ESP32 handles detection, trained actions and game timing. Your browser draws the charts and stores saved takes, prints and surveys locally. [Follow the Signal Lab guide](docs/GUIDE.md#signal-lab) for recording steps, calibration and limits.
 
 ## Wi-Fi CSI heatmap and router placement
 
@@ -93,7 +113,7 @@ Open **Settings → Heatmap LED** and select **Test RGB**. The default is GPIO48
 
 ## Home Assistant, MQTT and local API
 
-- **Home Assistant** can discover eight entities over [MQTT](docs/MQTT.md), including motion, recent activity and scene changes. MQTT is disabled in the release images. Configure your broker and rebuild to enable it.
+- **Home Assistant** can discover nine entities over [MQTT](docs/MQTT.md), including raw motion, filtered motion and scene changes. A separate [gesture topic](docs/MQTT.md#trigger-a-light-with-a-gesture) can trigger a light. Configure your broker and rebuild to enable MQTT. It is off in the release images.
 - **REST** clients can read the current state from `GET /api/status` or the last minute of signal history from `GET /api/history`.
 - **WebSocket** clients can subscribe to `/ws` for about four updates per second. See the [API reference](docs/API.md) for payloads and controls.
 

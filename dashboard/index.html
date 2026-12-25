@@ -7,6 +7,10 @@
 <title>Lolisoft · WiFi Radar</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230a171b' stroke='%2356f2c0' stroke-width='2'/%3E%3Cpath d='M16 16L26 6' stroke='%2356f2c0' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%2356f2c0'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="lab.css">
+<link rel="stylesheet" href="sculpture.css">
+<link rel="stylesheet" href="spatial.css">
+<link rel="stylesheet" href="signatures.css">
 </head>
 <body>
 <script>if(location.hostname==='192.168.4.1')document.body.classList.add('provisioning');</script>
@@ -22,6 +26,7 @@
   </a>
   <nav aria-label="Main">
    <a href="#overview"><i data-icon="grid"></i>Overview</a>
+   <a href="#lab"><i data-icon="lab"></i>Lab</a>
    <a href="#training"><i data-icon="learn"></i>Training</a>
    <a href="#events"><i data-icon="list"></i>Event log</a>
    <a href="#settings"><i data-icon="tune"></i>Settings</a>
@@ -100,6 +105,16 @@
    <div class="row"><h2><i data-icon="history"></i>Recent events</h2><a href="#events" class="textLink">View all <i data-icon="arrow"></i></a></div>
    <div id="latest"></div>
   </article>
+ </section>
+ <section id="lab" hidden>
+  <div class="heading" id="labTop">
+   <div><h1 id="labTitle">Signal Lab</h1><p id="labBlurb"></p></div>
+   <div class="actions"><a href="#lab" id="labBack" class="btn"><i data-icon="grid"></i>All tools</a>
+    <select id="labSwitch" aria-label="Switch lab tool"></select></div>
+  </div>
+  <div id="labNotice" role="status" hidden></div>
+  <div id="labGallery"></div>
+  <div id="labPanels"></div>
  </section>
  <section id="training" hidden>
   <div class="heading"><div><h1>Motion training</h1><p>Teach this ESP32 how a walk and a moving object affect this room’s Wi-Fi.</p></div><button class="btn" id="resetExamples"><i data-icon="refresh"></i>Clear examples</button></div>
@@ -216,6 +231,10 @@
  <div class="actions"><button id="cancel" class="btn">Cancel</button><button class="btn primary" id="confirm"></button></div>
 </dialog>
 <div id="toast" role="status" hidden></div>
+<script src="sculpture.js"></script>
+<script src="spatial.js"></script>
+<script src="signatures.js"></script>
+<script src="lab.js"></script>
 <script src="insights.js"></script>
 <script src="app.js"></script>
 </body>

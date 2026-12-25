@@ -1,0 +1,80 @@
+.rv-root{min-width:0}
+.rv-root button{font-size:13px;font-weight:625}
+.rv-root .btn{min-width:0;padding:0 14px;min-height:40px}
+.rv-root .btn[aria-pressed=true]:not(.primary){background:#133732;border-color:#23524a;color:var(--green)}
+.rv-root .rv-note,.rv-root .rv-tools p{font-size:13px;color:var(--muted);line-height:1.55}
+.rv-root .rv-note{margin-top:13px}
+.rv-root .rv-viewport{background:#0d141d}
+.rv-root .rv-styles{padding:10px 12px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;border-bottom:1px solid var(--line)}
+.rv-root .rv-styles button{min-height:42px;text-align:center;gap:8px;color:#95a9bb;border-radius:10px;padding:4px 8px;line-height:1.2}
+.rv-root .rv-styles button[aria-pressed=true]{color:white;background:#1a2934;box-shadow:inset 0 0 0 1px #334656}
+.rv-root .rv-styles i,.rv-root .rv-overlay i{height:8px;width:8px;flex-shrink:0;border-radius:50%;background:var(--swatch);box-shadow:0 0 12px var(--swatch);display:inline-block}
+.rv-root .rv-styles button:hover,.rv-root .rv-patterns button:hover{color:white;background:#13202c}
+.rv-root .rv-stage,.rv-root .rv-paper{position:relative;isolation:isolate;min-width:0;background:#050b14;overflow:hidden}
+.rv-root .rv-stage{height:clamp(390px,44vw,580px);background:radial-gradient(ellipse at 50% 54%,#142239,#070d17 69%);--rv-tone:#3fffb2}
+.rv-root .rv-stage:before{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 50% 54%,color-mix(in srgb,var(--rv-tone) 10%,#142139),#070d17 75%)}
+.rv-root .rv-stage canvas,.rv-root .rv-paper canvas{position:absolute;inset:0;width:100%;height:100%}
+.rv-root .rv-stage canvas{cursor:grab;touch-action:none;outline-offset:-3px}
+.rv-root .rv-stage canvas:active{cursor:grabbing}
+.rv-root .rv-overlay,.rv-root .rv-legend,.rv-root .rv-stats{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:#afc4db;font-variant-numeric:tabular-nums}
+.rv-root .rv-overlay,.rv-root .rv-legend{position:absolute;right:22px;left:22px;pointer-events:none;text-shadow:0 1px 5px #000;z-index:2}
+.rv-root .rv-overlay{top:18px}
+.rv-root .rv-legend{bottom:18px}
+.rv-root .rv-overlay span,.rv-root .rv-legend span{display:inline-flex;align-items:center;gap:8px}
+.rv-root .rv-overlay span:first-child{color:#d8e6f4;font-size:13px;font-weight:635}
+.rv-root .rv-overlay span:first-child:before{content:'';width:14px;height:2px;background:var(--rv-tone);box-shadow:0 0 10px var(--rv-tone)}
+.rv-root .rv-overlay b{font-weight:550}
+.rv-root .rv-empty{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;padding:26px;text-align:center;font-size:14px;color:var(--pale)}
+.rv-root .rv-commands{display:flex;align-items:center;gap:9px;padding:14px 20px;border-top:1px solid var(--line);background:var(--panel)}
+.rv-root .rv-zoom{display:flex;align-items:center;gap:11px;color:var(--pale);font-size:13px;min-width:0;margin:0 0 0 auto}
+.rv-root .rv-zoom input[type=range]{width:clamp(82px,14vw,200px);margin:0;min-width:0;accent-color:var(--green)}
+.rv-root .rv-zoom output{width:37px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+.rv-root .rv-painter{display:grid;grid-template-columns:minmax(0,1fr) clamp(315px,29vw,365px)}
+.rv-root .rv-gallery{background:#040814;min-width:0;display:flex;flex-direction:column;justify-content:center;position:relative;padding:16px 0 42px}
+.rv-root .rv-paper{aspect-ratio:3/2;background:#040814}
+.rv-root .rv-stats{padding:14px 22px;position:absolute;inset:auto 0 0}
+.rv-root .rv-tools{padding:24px;border-left:1px solid var(--line);display:flex;flex-direction:column;justify-content:center;gap:14px;min-width:0}
+.rv-root .rv-tools h2{font-size:21px}
+.rv-root .rv-tools fieldset{margin:0;padding:0;border:none;min-width:0}
+.rv-root .rv-tools legend{font-weight:620;font-size:13px;margin:0 0 8px;padding:0;color:#dbe5ed}
+.rv-root .rv-tools legend span{color:var(--muted);margin-left:7px;font-weight:500}
+.rv-root .rv-patterns,.rv-root .rv-acquire,.rv-root .rv-swatches{display:flex;align-items:center;gap:6px;min-width:0}
+.rv-root .rv-patterns button,.rv-root .rv-swatches button{border:1px solid #2e414e;border-radius:9px;min-width:0;flex:1;background:#0b141f;color:var(--pale);padding:4px;font-size:12px;line-height:1.25;min-height:41px}
+.rv-root .rv-patterns button[aria-pressed=true],.rv-root .rv-swatches button[aria-pressed=true]{color:var(--green);border-color:#41b89b;background:#12322d}
+.rv-root .rv-swatches button{min-height:35px}
+.rv-root .rv-swatches i{width:100%;height:24px;border-radius:5px}
+.rv-root .rv-tools .rv-acquire{margin-top:4px}
+.rv-root .rv-acquire .btn{flex:1;font-size:12.5px;gap:6px;padding:0 4px;line-height:1.3}
+.rv-root .rv-acquire .btn:disabled{opacity:.55}
+.rv-root .rv-tools p:empty{display:none}
+.rv-root .rv-tools [data-viz=msg]{color:var(--pale);font-size:12px}
+.rv-root .rv-tools progress{height:5px;border:0;border-radius:6px;overflow:hidden;width:100%;accent-color:var(--green)}
+@media(max-width:940px){
+ .rv-root .rv-styles button{font-size:12px;padding:4px;gap:6px}
+ .rv-root .rv-painter{grid-template-columns:1fr}
+ .rv-root .rv-tools{border-left:none;border-top:1px solid var(--line);padding:19px}
+ .rv-root .rv-tools h2{font-size:18px}
+ .rv-root .rv-acquire .btn{font-size:13px}
+}
+@media(max-width:720px){
+ .rv-root .rv-commands{padding:13px;gap:8px;flex-wrap:wrap}
+ .rv-root .rv-zoom{flex:1 0 100%;margin-top:6px}
+ .rv-root .rv-zoom input[type=range]{flex:1;height:24px}
+ .rv-root .rv-commands .btn{flex:1;gap:6px;padding:0 6px;font-size:12px}
+ .rv-root .rv-styles{display:flex;padding:9px;flex-wrap:wrap}
+ .rv-root .rv-styles button{flex:1 1 27%;min-height:37px}
+ .rv-root .rv-stage{height:clamp(305px,74vw,410px)}
+ .rv-root .rv-overlay,.rv-root .rv-legend{left:15px;right:15px;font-size:11.5px}
+ .rv-root .rv-overlay{top:14px}.rv-root .rv-legend{bottom:14px}
+ .rv-root .rv-stats{padding:11px 15px;font-size:11.5px}
+ .rv-root .rv-tools{gap:12px}
+ .rv-root .rv-note{font-size:12.5px}
+}
+@media(max-width:410px){
+ .rv-root .rv-styles button{font-size:11px}
+ .rv-root .rv-styles i{height:6px;width:6px}
+ .rv-root .rv-tools{padding:15px}
+ .rv-root .rv-acquire .btn{font-size:12px}
+ .rv-root .rv-commands .btn{padding:0 4px}
+ .rv-root .rv-commands .btn svg{width:14px}
+}
