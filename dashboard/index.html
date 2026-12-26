@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="signatures.css">
 <link rel="stylesheet" href="help.css">
 <link rel="stylesheet" href="system.css">
+<link rel="stylesheet" href="sensors.css">
 </head>
 <body>
 <script>if(location.hostname==='192.168.4.1')document.body.classList.add('provisioning');</script>
@@ -29,6 +30,7 @@
   </a>
   <nav aria-label="Main">
    <a href="#overview"><i data-icon="grid"></i>Overview</a>
+   <a href="#sensors"><i data-icon="plug"></i>Sensors</a>
    <a href="#lab"><i data-icon="lab"></i>Lab</a>
    <a href="#training"><i data-icon="learn"></i>Training</a>
    <a href="#events"><i data-icon="list"></i>Event log</a>
@@ -155,6 +157,66 @@
    </div>
    <div id="eventRows"></div>
    <div class="row pager" id="pager"><button class="btn" id="prev">Previous</button><span id="pageCount"></span><button class="btn" id="next">Next</button></div>
+  </article>
+ </section>
+ <section id="sensors" hidden>
+  <div class="heading">
+   <div><h1>Sensor dashboard</h1><p id="sensorStatus" role="status">Waiting for the board</p></div>
+   <div class="actions">
+    <button class="btn" id="sensorPause"><i data-icon="pause"></i>Pause</button>
+    <button class="btn primary" id="sensorAdd" disabled><i data-icon="plus"></i>Add module</button>
+   </div>
+  </div>
+  <article class="card" id="sensorStart" hidden>
+   <div class="row"><h2>Choose your first module</h2><a id="sensorDemo" href="?demo=1#sensors" target="_blank" rel="noopener">Preview charts <i data-icon="arrow"></i></a></div>
+   <p>Pick a sensor or output to see its wiring and assign pins. The board saves up to six modules.</p>
+   <div id="sensorCatalog"></div>
+  </article>
+  <div id="sensorDashboard" hidden>
+   <article class="card sensorRail">
+    <div class="row"><h2><i data-icon="grid"></i>Modules</h2><span id="sensorCount"></span></div>
+    <div id="sensorList"></div>
+   </article>
+   <article class="card" id="sensorFocus">
+    <div class="row sensorTitle">
+     <h2 id="sensorTitle" tabindex="-1"></h2>
+     <div id="sensorRanges" class="seg" role="group" aria-label="Sensor history window">
+      <button data-minutes="1">1m</button><button data-minutes="5">5m</button>
+      <button data-minutes="15">15m</button><button data-minutes="60">1h</button>
+     </div>
+    </div>
+    <div class="row sensorSource">
+     <span id="sensorMeta"></span><button class="iconBtn" id="sensorEdit"><i data-icon="edit"></i>Edit</button>
+    </div>
+    <div class="row sensorReadings">
+     <div id="sensorMetrics" role="group" aria-label="Chart measurement"></div>
+     <button id="sensorSwitch" class="btn" role="switch" aria-checked="false" hidden></button>
+    </div>
+    <p id="sensorNotice" hidden></p>
+    <div class="sensorPlot">
+     <canvas id="sensorChart" tabindex="0" aria-label="Sensor history. Use left and right arrows to inspect readings."></canvas>
+     <output id="sensorPoint" hidden></output>
+     <span id="sensorNoData" hidden></span>
+    </div>
+    <div class="row sensorStats">
+     <span id="sensorStats"></span>
+     <div class="seg" id="sensorUnits" role="group" aria-label="Temperature unit">
+      <button data-unit="C">°C</button><button data-unit="F">°F</button>
+     </div>
+    </div>
+    <div class="row sensorData">
+     <span id="sensorSamples"></span>
+     <div class="actions">
+      <button id="sensorClear" class="btn">Clear history</button>
+      <button id="sensorExport" class="btn"><i data-icon="download"></i>Export CSV</button>
+     </div>
+    </div>
+   </article>
+  </div>
+  <article class="card" id="sensorBoard" hidden>
+   <div class="row"><h2><i data-icon="chip"></i>GPIO assignments</h2><span id="sensorChip"></span></div>
+   <div id="sensorPins" role="group" aria-label="Inspect GPIO assignments"></div>
+   <div class="row sensorPinDetail"><p id="sensorPinInfo" role="status"></p><button class="btn" id="sensorUsePin" hidden></button></div>
   </article>
  </section>
  <section id="system" hidden>
@@ -317,6 +379,34 @@
   </article>
  </div>
 </dialog>
+<dialog id="sensorEditor" aria-labelledby="sensorEditorTitle">
+ <form id="sensorForm">
+  <div class="row"><h2 id="sensorEditorTitle">Add module</h2><button class="iconBtn" id="sensorClose" type="button" aria-label="Close module editor"><i data-icon="close"></i></button></div>
+  <label>Sensor or output<select id="sensorType"></select></label>
+  <label>Module name<input id="sensorName" type="text" maxlength="24" autocomplete="off" required></label>
+  <div class="sensorFields">
+   <label><span id="sensorPinLabel">GPIO</span><select id="sensorPin" required></select></label>
+   <label id="sensorClock">SCL<select id="sensorPin2"></select></label>
+   <label id="sensorAddr">I²C address<select id="sensorAddress"></select></label>
+   <label>Interval (s)<input type="number" id="sensorInterval" required min="1" max="60" step="1"></label>
+  </div>
+  <div class="sensorChecks">
+   <label><input id="sensorEnabled" type="checkbox">Enabled</label>
+   <label id="sensorPolarity"><input id="sensorInvert" type="checkbox">Active low</label>
+  </div>
+  <div class="sensorWiring">
+   <strong id="sensorConnection"></strong>
+   <p id="sensorTip"></p>
+   <p>Power off before wiring. Use 3.3 V signals and a common ground. Verify GPIO numbers on your board.</p>
+  </div>
+  <p id="sensorError" role="alert"></p>
+  <div class="actions">
+   <button id="sensorRemove" type="button" class="btn">Remove</button>
+   <button id="sensorCancel" type="button" class="btn">Cancel</button>
+   <button id="sensorSave" class="btn primary">Save module</button>
+  </div>
+ </form>
+</dialog>
 <dialog id="modal" aria-labelledby="modalTitle">
  <div class="row"><h2 id="modalTitle"></h2><button class="iconBtn" id="dismiss" aria-label="Close"><i data-icon="close"></i></button></div>
  <div id="content"></div>
@@ -332,6 +422,8 @@
 <script src="tips.js"></script>
 <script src="help.js"></script>
 <script src="system.js"></script>
+<script src="sensor-setup.js"></script>
+<script src="sensors.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

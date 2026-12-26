@@ -197,6 +197,59 @@ def inspect_system(opener, origin, status):
         print("Top tasks: " + ", ".join(f'{t["name"]} {t["cpu"]:g}%' for t in last["tasks"]))
 
 
+def validate_sensors(raw, status):
+    sensors = json.loads(raw)
+    check(isinstance(sensors, dict) and sensors["board"] in SUPPORTED_BOARDS and
+          integer(sensors["session"], 0, 2**32 - 1) and
+          all(sensors[key] == status[key] for key in ("board", "session")),
+          "Sensors and status identity differ")
+    check(integer(sensors["uptime"], status["uptime"]), "Stale sensor uptime")
+    for key in ("pins", "adc"):
+        pins = sensors[key]
+        check(isinstance(pins, list) and pins and all(integer(p, 1, 63) for p in pins)
+              and len(set(pins)) == len(pins), f"Invalid GPIO list for {key}")
+
+    channels = {"bme280": 3, "bmp280": 2, "sht31": 2, "bh1750": 1, "dht11": 2, "dht22": 2,
+                "ds18b20": 1, "pir": 1, "digital": 1, "output": 1, "analog": 1, "soil": 1}
+    modules = sensors["modules"]
+    check(isinstance(modules, list) and len(modules) <= 6, "Invalid module list")
+    slots = set()
+    for m in modules:
+        check(isinstance(m, dict) and integer(m["slot"], 1, 6) and m["slot"] not in slots,
+              "Invalid or duplicate module slot")
+        slots.add(m["slot"])
+        kind, state, values = m["type"], m["state"], m["values"]
+        analog = kind in ("analog", "soil")
+        i2c = kind in ("bme280", "bmp280", "sht31", "bh1750")
+        check(kind in channels and isinstance(m["name"], str) and m["name"].strip() and
+              integer(m["interval"], 1, 60) and type(m["invert"]) is bool and
+              integer(m["pin"]) and m["pin"] in sensors["adc" if analog else "pins"] and
+              integer(m["pin2"]) and integer(m["address"], 0, 127) and
+              (m["pin2"] in sensors["pins"] and m["pin2"] != m["pin"] and m["address"]
+               if i2c else m["pin2"] == m["address"] == 0),
+              "Invalid sensor configuration")
+        check(state in ("ok", "waiting", "disabled", "error") and
+              m["enabled"] is (state != "disabled") and integer(m["at"], 0, sensors["uptime"]) and
+              (m["at"] == 0) == (state in ("disabled", "waiting")), "Invalid module status")
+        check(isinstance(values, list) and len(values) == (channels[kind] if state == "ok" else 0)
+              and all(type(v) in (int, float) and math.isfinite(v) for v in values),
+              "Invalid sensor readings")
+        if values and (analog or kind in ("pir", "digital", "output")):
+            level = values[0]
+            check(0 <= level <= (4095 if analog else 1) and level == int(level), "Invalid GPIO level")
+    return sensors
+
+
+def inspect_sensors(opener, origin, status):
+    if "version" not in status or tuple(map(int, status["version"].split(".")[:2])) < (3, 4):
+        return
+    with opener.open(origin + "/api/sensors", timeout=5) as res:
+        modules = validate_sensors(res.read(), status)["modules"]
+    print(f"Sensor API passed, {len(modules)} of 6 slots configured")
+    for m in modules:
+        print(f'Slot {m["slot"]} ({m["type"]}) {m["state"]}')
+
+
 def validate(raw):
     sample = json.loads(raw)
     check(sample["state"] in {"no_signal", "calibrating", "idle", "motion", "changed"},
@@ -248,6 +301,7 @@ def inspect(address):
             history = validate_history(res.read(), initial["session"])
         print(f'Firmware {initial["version"]}, {len(history)} history points verified')
     inspect_system(opener, origin, initial)
+    inspect_sensors(opener, origin, initial)
 
     with connect("ws://" + url.netloc + "/ws", origin=origin, open_timeout=5,
                  close_timeout=2, proxy=None) as stream:

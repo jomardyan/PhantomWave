@@ -16,11 +16,11 @@ def render():
     css = (web / "style.css").read_text(encoding="utf-8")
     page = page.replace('<link rel="stylesheet" href="style.css">',
                         '<style>/* ' + license + ' */\n' + css.replace("dm-sans.woff2", "data:font/woff2;base64," + font) + '</style>')
-    for asset in ("lab.css", "sculpture.css", "spatial.css", "signatures.css", "help.css", "system.css"):
+    for asset in ("lab.css", "sculpture.css", "spatial.css", "signatures.css", "help.css", "system.css", "sensors.css"):
         css = (web / asset).read_text(encoding="utf-8")
         page = page.replace(f'<link rel="stylesheet" href="{asset}">', '<style>\n' + css + '\n</style>')
     for asset in ("sculpture.js", "spatial.js", "signatures.js", "lab.js", "insights.js",
-                  "guide.js", "tips.js", "help.js", "system.js", "app.js"):
+                  "guide.js", "tips.js", "help.js", "system.js", "sensor-setup.js", "sensors.js", "app.js"):
         js = (web / asset).read_text(encoding="utf-8")
         page = page.replace(f'<script src="{asset}"></script>', '<script>\n' + js + '\n</script>')
     return page.encode("utf-8")

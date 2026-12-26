@@ -1,6 +1,10 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const paths = {
+  plus:'M12 5v14M5 12h14',
+  leaf:'M4 17C0 7 11 6 20 3c0 11-2 18-13 16M3 22 15 10',
+  power:'M12 2v10M6 5a9 9 0 1 0 12 0',
+  drop:'M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0c0-5-5-9-7-13M9 15q0 2 2 3',
   pause:'M8 5v14m8-14v14',
   play:'M7 4v16l13-8z',
   memory:'M3 5h18v12H3zM6 17v3m4-3v3m4-3v3m4-3v3M7 9v4m5-4v4m5-4v4',
@@ -66,8 +70,9 @@ function duration(t){return Math.floor(t/3600)+'h '+Math.floor(t/60%60)+'m '+Mat
 function navigate(){
   $('toast').hidden=true;
   const route=location.hash.slice(1).split('/')[0];
-  section=inPortal?'portal':['lab','events','training','system','settings','wifi'].includes(route)?route:'overview';
-  for (const id of ['overview','lab','events','training','system','settings','wifi','portal']) $(id).hidden=section!==id;
+  const pages=['overview','lab','events','training','sensors','system','settings','wifi'];
+  section=inPortal?'portal':pages.includes(route)?route:'overview';
+  for (const id of [...pages,'portal']) $(id).hidden=section!==id;
   for(const a of document.querySelectorAll('nav a')) {
     if(a.hash==='#'+section)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   }
@@ -76,6 +81,7 @@ function navigate(){
   if(section==='events') renderEvents();
   if(!inPortal)RadarLab.route(section);
   if(!inPortal)SystemView.route(section);
+  if(!inPortal)SensorView.route(section);
   RadarHelp.sync();
   if(!inPortal)renderInsights();
   drawCharts();
@@ -667,6 +673,7 @@ async function setupPage(){
 }
 initInsights();
 if(!inPortal)SystemView.init();
+if(!inPortal)SensorView.init();
 RadarHelp.init();
 navigate();
 if(inPortal)setupPage();

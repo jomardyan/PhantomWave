@@ -1,12 +1,14 @@
 # ESP32 Wi-Fi Radar REST API and WebSocket reference
 
-[Project overview](../README.md) · [Reading the dashboard](GUIDE.md#read-the-dashboard) · [System diagnostics](#system-diagnostics) · [MQTT discovery](MQTT.md)
+[Project overview](../README.md) · [Reading the dashboard](GUIDE.md#read-the-dashboard) · [Sensors](#sensors-and-gpio) · [System diagnostics](#system-diagnostics) · [MQTT discovery](MQTT.md)
 
 Use the board’s LAN address in your client. For example, run `curl http://radar.local/api/status` to read a snapshot. Event timestamps count milliseconds since the last boot. The API is unauthenticated. Keep it on a trusted network.
 
 | Interface | Purpose |
 | --- | --- |
 | `GET /api/status` | Read a v3 JSON snapshot with uptime, state, activity, threshold, RSSI, rate, bands, quality, scene, counters, training, LED and recent events. |
+| `GET /api/sensors` | List [GPIO choices, configured modules and latest readings](#sensors-and-gpio). |
+| `POST /api/sensors` | Save or remove a module, or switch an enabled digital output. |
 | `GET /api/system` | Read a [system snapshot](#system-diagnostics) with CPU, task, memory, flash and board diagnostics. |
 | `GET /api/history` | Read `session` and up to 120 `points` ordered oldest first at roughly 500 ms intervals. Each point is `[uptime_ms, activity, rssi_dBm, samples_per_second]`. Activity −1 or RSSI 0 indicates an unavailable value. The parallel `heat` array has 24 band scores per point, or `null` during gaps. |
 | `WS /ws` | Get a snapshot approximately four times per second. The browser falls back to HTTP polling. |
@@ -41,6 +43,39 @@ The [five firmware targets](GUIDE.md#board-compatibility) share this API. Check 
 | `session`, `events` | Newest first. Update each record by boot session and event `id` as `peak`, `duration`, `match` and `interrupted` can change. Event `at` is uptime in ms and `duration` is in ms. |
 
 Event `type` pairs are `motion` / `idle`, `changed` / `restored`, `calibrating` / `calibrated` and `no_signal` / `recovered`. An interrupted episode may lack a closing event. Count starts to avoid counting the same movement twice. A `motion` entry also includes `pulses` and `dna`, a 24-element array of mean band activity values (0–100).
+
+## Sensors and GPIO
+
+Run `curl http://radar.local/api/sensors` on the board’s LAN. The snapshot contains `board`, boot `session`, `uptime` in milliseconds, eligible digital GPIO numbers in `pins`, eligible ADC1 GPIO numbers in `adc` and a `modules` array. The arrays describe chip capabilities. Check the [board wiring](GUIDE.md#connect-sensors-and-configure-gpio) and other enabled modules before assigning pins. A fresh board returns an empty `modules` array.
+
+Each module contains the saved settings plus `state`, `at` and `values`. Use `values` only when `state` is `ok`. The states `waiting`, `disabled` and `error` return an empty array. The last sample attempt time `at` uses milliseconds since boot, with zero for waiting or disabled. Compute sample age as `uptime - at`. To chart readings, deduplicate by session, slot and sample time. Start a new series after a reboot or configuration change. The board keeps only the latest reading for each module, separate from `/api/history` and `/ws`.
+
+| `type` | `address` in JSON | `values` in order |
+| --- | --- | --- |
+| `bme280` | 118 or 119 (0x76 or 0x77) | Temperature °C, relative humidity %, pressure hPa |
+| `bmp280` | 118 or 119 (0x76 or 0x77) | Temperature °C, pressure hPa |
+| `sht31` | 68 or 69 (0x44 or 0x45) | Temperature °C, relative humidity % |
+| `bh1750` | 35 or 92 (0x23 or 0x5C) | Illuminance in lux |
+| `dht11`, `dht22` | 0 | Temperature °C, relative humidity % |
+| `ds18b20` | 0 | Temperature °C |
+| `analog`, `soil` | 0 | Raw ADC count, 0–4095 |
+| `pir`, `digital`, `output` | 0 | Logical state, 0 or 1 after polarity selection |
+
+Send a flat JSON object smaller than 256 bytes with `Content-Type: application/json` to `POST /api/sensors` to create or replace a slot. Include all nine settings as in this example. Use GPIO8 and GPIO9 only if available on your board and wired as SDA and SCL respectively.
+
+```json
+{"slot":1,"type":"bme280","name":"Office","pin":8,"pin2":9,"address":118,"interval":5,"enabled":true,"invert":false}
+```
+
+- `slot` is 1–6. Use 1–24 ASCII letters, digits, spaces, underscores or hyphens for `name`, including at least one non-space character.
+- For I²C devices, `pin` is SDA and `pin2` is SCL. Use distinct pins from `pins`. All enabled I²C modules share the same ordered pair and need unique 7-bit addresses.
+- For other modules use `pin` for the signal and set `pin2` and `address` to zero. Choose from `adc` for `analog` and `soil` or `pins` otherwise. Each enabled single-pin module needs its own pin.
+- `interval` is an integer from 1 to 60 seconds, minimum 2 for DHT sensors. Set `invert` to true for active-low PIR, digital input or output. All other types require false.
+- Set `enabled` to false to save the settings and release the pins. Use `{"slot":1,"remove":true}` to delete a configured slot.
+
+For an enabled output, send `{"slot":1,"on":true}` to switch on or `{"slot":1,"on":false}` to switch off. The output command changes the physical pin. Settings persist in flash. Output state resets to off when firmware starts or that slot is reconfigured.
+
+Success returns `{"ok":true}`. Read the next snapshot to check the sensor. Invalid settings return HTTP 400. A pin or address conflict, removing an empty slot or switching an unavailable output returns 409. Hardware or storage failures can return 500.
 
 ## System diagnostics
 

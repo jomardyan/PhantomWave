@@ -16,7 +16,7 @@ Suggested topics
 
 - Set `firmware/version.txt` to the new semantic version, update the README asset names and write `docs/releases/vX.Y.Z.md`. The app descriptor and dashboard API both use this version.
 - Review third-party notices when dependencies change. Keep screenshots synthetic. Review the staged diff and commit the source.
-- To refresh all thirteen README screenshots, including `docs/system.png`, run `uv run --with playwright tools/screenshots.py`. It opens the local demo and a simulated provisioning portal. No ESP32 connection is needed.
+- To refresh the README screenshots, including `docs/sensors.png`, run `uv run --with playwright tools/screenshots.py`. It opens the local demo and a simulated provisioning portal. No ESP32 connection is needed.
 - Open the packed demo offline. Check **ⓘ** tips with hover, keyboard focus and touch. Open **?** from a Signal Lab tool, check the current topic appears first, search for **calibration**, follow **Open page** where available and verify **Escape** dismisses help.
 - Run the [local checks](#local-validation-commands) and review CI results when available. Check the detector, event log, pattern matcher, USB setup, browser flows and all five ESP-IDF targets.
 
@@ -66,6 +66,7 @@ uv run --with playwright tests/dashboard_test.py
 uv run --with playwright tests/advanced_ui_test.py
 uv run --with playwright tests/help_ui_test.py
 uv run --with playwright tests/system_ui_test.py
+uv run --with playwright tests/sensors_ui_test.py
 uv run --with playwright tests/portal_test.py
 uv run --with playwright tests/lab_ui_test.py
 uv run --with playwright tests/signatures_ui_test.py

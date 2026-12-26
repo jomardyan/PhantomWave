@@ -3,6 +3,7 @@
 #include "radar_led.h"
 #include "radar_mqtt.h"
 #include "system_monitor.h"
+#include "sensors.h"
 
 #include <inttypes.h>
 #include <stdatomic.h>
@@ -30,7 +31,7 @@ static char json[10240];
 // Serialized HTTP handlers share one snapshot, keeping the ring buffers off the stack.
 static radar_status_t s;
 static trace_point_t trace_copy[RADAR_TRACE_SIZE];
-static char settings_action, training_action, led_action, signature_action, stealth_action;
+static char settings_action, training_action, led_action, signature_action, stealth_action, sensor_action;
 
 static size_t render_status(void)
 {
@@ -152,6 +153,17 @@ static esp_err_t system_get(httpd_req_t *req)
     return httpd_resp_send(req, json, len);
 }
 
+static esp_err_t sensors_get(httpd_req_t *req)
+{
+    if (portal_request(req) || !radar_same_origin(req)) return httpd_resp_send_404(req);
+    radar_snapshot(&s);
+    size_t len = sensors_json(json, sizeof(json), s.session);
+    if (!len) return httpd_resp_send_500(req);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_send(req, json, len);
+}
+
 static esp_err_t status_get(httpd_req_t *req)
 {
     if (portal_request(req) || !radar_same_origin(req)) return httpd_resp_send_404(req);
@@ -235,18 +247,68 @@ static bool integer_in_range(cJSON *item, int min, int max)
            item->valueint >= min && item->valueint <= max;
 }
 
+static esp_err_t sensor_command(cJSON *root, const char **error)
+{
+    if (!cJSON_IsObject(root)) return ESP_ERR_INVALID_ARG;
+    cJSON *id = cJSON_GetObjectItemCaseSensitive(root, "slot");
+    if (!integer_in_range(id, 1, SENSOR_SLOTS)) return ESP_ERR_INVALID_ARG;
+    unsigned slot = id->valueint - 1;
+    int fields = cJSON_GetArraySize(root);
+    if (fields == 2) {
+        cJSON *on = cJSON_GetObjectItemCaseSensitive(root, "on");
+        if (cJSON_IsBool(on)) return sensors_write(slot, cJSON_IsTrue(on), error);
+        if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root, "remove")))
+            return sensors_set(slot, NULL, error);
+    }
+    if (fields != 9) return ESP_ERR_INVALID_ARG;
+    const char *type = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(root, "type"));
+    const char *name = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(root, "name"));
+    cJSON *pin = cJSON_GetObjectItemCaseSensitive(root, "pin");
+    cJSON *scl = cJSON_GetObjectItemCaseSensitive(root, "pin2");
+    cJSON *address = cJSON_GetObjectItemCaseSensitive(root, "address");
+    cJSON *interval = cJSON_GetObjectItemCaseSensitive(root, "interval");
+    cJSON *enabled = cJSON_GetObjectItemCaseSensitive(root, "enabled");
+    cJSON *invert = cJSON_GetObjectItemCaseSensitive(root, "invert");
+    if (!type || !name || strlen(name) > SENSOR_NAME_MAX ||
+        !integer_in_range(pin, 0, 63) || !integer_in_range(scl, 0, 63) ||
+        !integer_in_range(address, 0, 127) || !integer_in_range(interval, 1, 60) ||
+        !cJSON_IsBool(enabled) || !cJSON_IsBool(invert)) return ESP_ERR_INVALID_ARG;
+    sensor_config_t cfg = {
+        .pin = pin->valueint, .scl = scl->valueint, .address = address->valueint,
+        .interval = interval->valueint, .enabled = cJSON_IsTrue(enabled), .invert = cJSON_IsTrue(invert)
+    };
+    for (unsigned i = 1; i < SENSOR_TYPES; ++i)
+        if (!strcmp(type, sensor_names[i])) cfg.type = i;
+    strcpy(cfg.name, name);
+    return sensors_set(slot, &cfg, error);
+}
+
+static esp_err_t sensor_error(httpd_req_t *req, const char *status, const char *message)
+{
+    // Error strings are fixed messages. Never echo user input into JSON.
+    httpd_resp_set_status(req, status);
+    httpd_resp_set_type(req, "application/json");
+    snprintf(json, sizeof(json), "{\"ok\":false,\"error\":\"%s\"}", message);
+    return httpd_resp_sendstr(req, json);
+}
+
 static esp_err_t post(httpd_req_t *req)
 {
+    bool sensor = req->user_ctx == &sensor_action;
     if (portal_request(req) || !radar_same_origin(req)) {
-        httpd_resp_set_status(req, "403 Forbidden");
-        httpd_resp_sendstr(req, "Use the device address");
+        if (sensor) sensor_error(req, "403 Forbidden", "Use the device address");
+        else {
+            httpd_resp_set_status(req, "403 Forbidden");
+            httpd_resp_sendstr(req, "Use the device address");
+        }
         return ESP_FAIL;
     }
-    char type[64], body[128];
+    char type[64], body[256];
     if (httpd_req_get_hdr_value_str(req, "Content-Type", type, sizeof(type)) != ESP_OK ||
         strncasecmp(type, "application/json", 16) || (type[16] && type[16] != ';') ||
-        req->content_len < 2 || req->content_len >= sizeof(body)) {
-        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Expected a small JSON object");
+        req->content_len < 2 || req->content_len >= (sensor ? sizeof(body) : 128)) {
+        if (sensor) sensor_error(req, "400 Bad Request", "Expected a small JSON object");
+        else httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Expected a small JSON object");
         return ESP_FAIL;
     }
     size_t offset = 0;
@@ -259,12 +321,23 @@ static esp_err_t post(httpd_req_t *req)
     // All supported commands use flat objects. Reject nesting before parsing.
     char *first = strchr(body, '{');
     if (!first || strchr(first + 1, '{') || strchr(body, '[') || strchr(body, '\\') || strlen(body) != offset) {
+        if (sensor) return sensor_error(req, "400 Bad Request", "Invalid JSON object");
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid JSON object");
     }
     cJSON *root = cJSON_ParseWithOpts(body, NULL, true);
     bool valid = cJSON_IsObject(root);
     esp_err_t saved = ESP_OK;
-    if (req->user_ctx == &led_action) {
+    if (sensor) {
+        const char *error = NULL;
+        saved = sensor_command(root, &error);
+        if (saved != ESP_OK) {
+            cJSON_Delete(root);
+            if (saved == ESP_ERR_INVALID_ARG)
+                return sensor_error(req, "400 Bad Request", error ? error : "Invalid module command");
+            if (saved == ESP_ERR_INVALID_STATE) return sensor_error(req, "409 Conflict", error);
+            return sensor_error(req, "500 Internal Server Error", error ? error : "Sensor worker unavailable");
+        }
+    } else if (req->user_ctx == &led_action) {
         cJSON *test = cJSON_GetObjectItemCaseSensitive(root, "test");
         cJSON *pin = cJSON_GetObjectItemCaseSensitive(root, "pin");
         cJSON *brightness = cJSON_GetObjectItemCaseSensitive(root, "brightness");
@@ -368,6 +441,8 @@ void radar_http_start(void)
         {.uri = "/", .method = HTTP_GET, .handler = dashboard_get},
         {.uri = "/api/status", .method = HTTP_GET, .handler = status_get},
         {.uri = "/api/system", .method = HTTP_GET, .handler = system_get},
+        {.uri = "/api/sensors", .method = HTTP_GET, .handler = sensors_get},
+        {.uri = "/api/sensors", .method = HTTP_POST, .handler = post, .user_ctx = &sensor_action},
         {.uri = "/api/history", .method = HTTP_GET, .handler = history_get},
         {.uri = "/api/settings", .method = HTTP_POST, .handler = post, .user_ctx = (void *)&settings_action},
         {.uri = "/api/train", .method = HTTP_POST, .handler = post, .user_ctx = (void *)&training_action},

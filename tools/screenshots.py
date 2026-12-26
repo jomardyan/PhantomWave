@@ -81,6 +81,10 @@ def capture(out):
         expect(page.locator("#sysReport")).to_be_enabled()
         page.mouse.move(0, 0)
         page.screenshot(path=out / "system.png", full_page=True, animations="disabled")
+        page.click('nav a[href="#sensors"]')
+        expect(page.locator("#sensorExport")).to_be_enabled()
+        page.mouse.move(0, 0)
+        page.screenshot(path=out / "sensors.png", full_page=True, animations="disabled")
         page.set_viewport_size({"width": 1190, "height": 1300})
         page.click('nav a[href="#events"]')
         page.mouse.move(0, 0)
@@ -108,7 +112,7 @@ if __name__ == "__main__":
                        cwd=ROOT, check=True)
         for name in ("dashboard", "wifi-csi-heatmap", "esp32-router-placement", "mobile-motion-dashboard",
                      "motion-event-log", "esp32-s3-rgb-led", "motion-training", "wifi-setup",
-                     "signal-lab", "ghost-replay", "light-painting", "field-guide", "system"):
+                     "signal-lab", "ghost-replay", "light-painting", "field-guide", "system", "sensors"):
             source = "portal" if name == "wifi-setup" else name
             shutil.copyfile(out / f"{source}.png", DOCS / f"{name}.png")
             print(name)

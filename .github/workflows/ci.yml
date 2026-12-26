@@ -24,7 +24,7 @@ jobs:
       - name: Test detector, recognition, event logging and Signal Lab
         shell: bash
         run: |
-          for module in detector pattern activity_log signatures lab cpu_meter csi_format; do
+          for module in detector pattern activity_log signatures lab cpu_meter csi_format sensor_config sensor_decode; do
             cc -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src \
               "tests/${module}_test.c" "firmware/src/${module}.c" -lm \
               -o "$RUNNER_TEMP/${module}_test"
@@ -48,6 +48,7 @@ jobs:
           python tests/portal_test.py
           python tests/help_ui_test.py
           python tests/system_ui_test.py
+          python tests/sensors_ui_test.py
           python tests/lab_ui_test.py
           python tests/signatures_ui_test.py
           python tests/spatial_test.py

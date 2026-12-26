@@ -40,6 +40,20 @@ window.RadarGuide = [
     ]
   },
   {
+    id: 'sensors', group: 'Device', title: 'Connect sensors and configure GPIO', route: '#sensors',
+    intro: 'Add up to six modules alongside Wi-Fi motion sensing. A new board starts empty. Demo readings and switches are simulated.',
+    sections: [
+      ['Wire with power off', 'Check the pinout of your exact board. Use a common ground and 3.3 V signals. Keep 5 V away from GPIO, including pull-ups.'],
+      ['Add a module', 'Choose Add module, select the model, name it and match its GPIO numbers to the wiring. Set the sample interval and choose Save module. The board remembers settings after restart.'],
+      ['Share an I²C bus', 'BME280, BMP280, SHT31 and BH1750 modules share one SDA and SCL pair. Check the pull-ups and give each device a different address matching its hardware.'],
+      ['Use one data pin', 'DHT11 and DHT22 need at least two seconds between samples. A DS18B20 needs separate power and one probe per pin. Check for a data pull-up to 3.3 V.'],
+      ['Read inputs', 'Soil and analog inputs show raw ADC counts. Compare dry and wet samples for your own probe. PIR and digital inputs can miss short pulses between readings. Use an external pull-up or pull-down for a switch.'],
+      ['Control an output', 'The switch drives a real GPIO on the live board. Use only a trusted LAN and a harmless test circuit. Outputs start off after boot. Active low means a low pin level corresponds to on.'],
+      ['Inspect a chart', 'Choose a module and a measurement, then select a time range. Pause and tap the trace or use the arrow keys on the chart to inspect a reading. Choose Resume to collect fresh data.'],
+      ['Keep readings', 'Keep Sensors visible to collect up to an hour in this tab. Export CSV saves all measurements for the selected module and time range, with temperatures in °C. Clear history erases all samples for this module in this tab.']
+    ]
+  },
+  {
     id: 'system', group: 'Device', title: 'System monitor', route: '#system',
     intro: 'Check how the ESP32 is running. This page polls the device about once a second while visible. Pause holds the display and stops polling.',
     sections: [
@@ -176,7 +190,7 @@ window.RadarGuide = [
     id: 'integrations', group: 'Support', title: 'Local API and MQTT', route: '#settings',
     intro: 'Use the board address on a trusted LAN. No cloud account is required.',
     sections: [
-      ['Read telemetry', 'Request GET /api/status, /api/history or /api/system. For CPU load, request two system readings about one second apart. Connect a WebSocket to /ws for about four sensing updates per second.'],
+      ['Read telemetry', 'Request GET /api/status, /api/history, /api/system or /api/sensors. For CPU load, request two system readings about one second apart. Connect a WebSocket to /ws for about four motion updates per second.'],
       ['Enable MQTT', 'MQTT is off in the standard build. Copy firmware/src/secrets.example.h to secrets.h beside it, set a local broker and rebuild following docs/MQTT.md. Keep credentials private. Home Assistant can discover nine entities.'],
       ['Choose a trigger', 'Use motion for raw activity or alert for filtered motion. The topic filter lolisoft/+/gesture receives a non-retained digit 1, 2 or 3. Use gestures only for reversible actions.']
     ]

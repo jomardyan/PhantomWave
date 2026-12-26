@@ -1,6 +1,6 @@
 # Wi-Fi Radar setup and calibration guide
 
-[Board compatibility](#board-compatibility) · [Install the firmware](../README.md#flash-the-esp32-firmware) · [Connect with a phone](../README.md#connect-with-a-phone) · [Field guide](#use-the-field-guide) · [System](#read-the-system-monitor) · [Signal Lab](#signal-lab) · [Local API](API.md)
+[Board compatibility](#board-compatibility) · [Install the firmware](../README.md#flash-the-esp32-firmware) · [Connect with a phone](../README.md#connect-with-a-phone) · [Field guide](#use-the-field-guide) · [Sensors](#connect-sensors-and-configure-gpio) · [System](#read-the-system-monitor) · [Signal Lab](#signal-lab) · [Local API](API.md)
 
 ## Board compatibility
 
@@ -58,6 +58,37 @@ The activity score runs from 0 to 100. It measures relative channel variation an
 The room name defaults to **Living room**. Select the pencil to rename it. Set sensitivity from 1 to 100 or change the recent-motion hold from 5 to 120 seconds in **Settings**. Defaults are 65 and 30 seconds. Raising sensitivity lowers the detection threshold. Try small adjustments after an empty-room calibration. Check for false alarms from doors, moving curtains or fans.
 
 Use **Settings → Signal diagnostics** to inspect the bands, accepted samples and skipped frames. Some skips are normal because the detector limits how often it processes frames. If quality stays low, check that the gateway answers pings, improve the 2.4 GHz link and recalibrate in a quiet room. A strong Wi-Fi signal alone does not guarantee consistent samples.
+
+## Connect sensors and configure GPIO
+
+Open [Sensors](http://radar.local/#sensors) on the ESP32 or try the standalone demo first. The demo simulates all readings and switches. A fresh board has six empty slots. Wi-Fi motion sensing runs independently.
+
+1. **Check the pinout.** In **Add module**, select the model to see the GPIO choices for your chip. Match GPIO numbers to the schematic of your exact board. Some boards use additional pins for displays, cameras or other peripherals.
+2. **Disconnect power before wiring.** Connect a common ground, supply the module as specified by its manufacturer and use 3.3 V signals. Check any pull-ups on the module. Never connect 5 V directly to an ESP32 GPIO. See [Espressif’s GPIO limits](https://docs.espressif.com/projects/esp-faq/en/latest/hardware-related/hardware-design.html#what-is-the-voltage-tolerance-of-gpios-of-esp-chips).
+3. **Power up and configure.** Return to **Sensors → Add module**. Choose the model, name the module, match the pins and set the sampling interval in seconds. For I²C devices, match the hardware address too. Choose **Save module** and wait for the first reading.
+4. **Verify the signal.** For example, cover a BH1750 light sensor for several sample intervals. Its lux reading should fall. If readings fail, check the selected model, wiring, pull-ups and address. A successful save confirms the configuration only. A disconnected analog or digital pin can still return a value.
+
+| Module | Connection and checks |
+| --- | --- |
+| BME280, BMP280, SHT31, BH1750 | Use the same SDA and SCL pair for every I²C device, with a different address for each. Check for [pull-up resistors](https://docs.espressif.com/projects/esp-idf/en/v5.5.1/esp32/api-reference/peripherals/i2c.html) on both lines. BME280 and BMP280 share the same two address choices. Only BME280 measures humidity. |
+| DHT11, DHT22 | Give each sensor a separate data pin with a [pull-up to 3.3 V](https://learn.adafruit.com/dht/connecting-to-a-dhtxx-sensor). Allow at least two seconds between samples. |
+| DS18B20 | Use one probe per pin. Connect VDD to 3.3 V and fit a [4.7 kΩ pull-up](https://support.analog.com/en-US/knowledgebase/article/000094969) from DQ to 3.3 V. This driver needs external power. |
+| PIR, digital input | Connect the signal line to one GPIO. For a switch, use an external pull-up to 3.3 V, wire the switch to ground and select active low. Brief pulses between samples can be missed. |
+| Analog input, soil moisture | Use the analog output of the probe and an offered ADC1 pin. Readings are raw counts from 0 to 4095. Record a dry and a wet sample with your probe to see how the values change. |
+| Digital output | Use a harmless test circuit designed for a 3.3 V logic signal. Active low drives the pin low for on and high for off. Saving that output or restarting firmware resets it to off. The switch reports the commanded state, with no feedback from the load. |
+
+**Keep output controls on a trusted LAN.** Anyone with access to the board can change pins and toggle outputs. Choose circuits that tolerate changes during startup or loss of power. Do not rely on these controls for safety.
+
+Select a pin under **GPIO assignments** to check its use. Choose **Use GPIO** on a free pin to start setup there. To change a module, select it under **Modules** and choose **Edit**. Uncheck **Enabled** and save to release the pins while keeping the settings in flash. Disconnect unused hardware before assigning that pin elsewhere. **Remove** frees the slot.
+
+### Chart and export readings
+
+Select a module and then a measurement, such as temperature or humidity. Choose **1m**, **5m**, **15m** or **1h** to change the chart window. For temperature, switch between °C and °F. Use **Pause** to hold the view. Tap or point at the trace to inspect a reading, or focus the chart and use the left and right arrow keys. Choose **Resume** to collect fresh data.
+
+Keep **Sensors** visible to collect up to 60 minutes of readings in this tab. The board keeps sampling while the page is hidden or paused. The [sensor API](API.md#sensors-and-gpio) provides the latest reading only.
+
+- **Export CSV** saves all measurements for the selected module in the chosen time window. Temperatures in the file use °C. Export before reloading the page.
+- **Clear history** clears the selected module’s samples across all time windows in this tab. Other modules and board settings stay intact.
 
 ## Read the system monitor
 

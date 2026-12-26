@@ -3,6 +3,7 @@
 #include "portal.h"
 #include "radar_mqtt.h"
 #include "radar_led.h"
+#include "sensors.h"
 #include "csi_format.h"
 
 #include <stdio.h>
@@ -570,6 +571,7 @@ void app_main(void)
     ESP_ERROR_CHECK(esp_wifi_init(&wifi));
     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
+    sensors_init();
     radar_http_start();
     if (mdns_init() == ESP_OK && mdns_hostname_set(RADAR_HOST) == ESP_OK) {
         mdns_service_add("Lolisoft WiFi Radar", "_http", "_tcp", 80, NULL, 0);

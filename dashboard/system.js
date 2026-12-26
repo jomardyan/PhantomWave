@@ -11,7 +11,7 @@ window.SystemView=(()=>{
   const keyColors=['#4deabe','#7eaaff'];
   const taskNames=new Map(Object.entries({
     tiT:'IP stack',httpd:'Web server',wifi:'Wi-Fi driver',ping:'Gateway probes',
-    radar_sensor:'Motion detector',radar_led:'RGB LED',radar_network:'Connection manager',
+    radar_sensor:'Motion detector',radar_modules:'Sensor modules',radar_led:'RGB LED',radar_network:'Connection manager',
     radar_usb:'USB setup',radar_mqtt:'MQTT publisher',radar_storage:'Settings storage',
     esp_timer:'Timer service',sys_evt:'System events',mdns:'Local discovery','Tmr Svc':'RTOS timers'
   }));
