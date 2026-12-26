@@ -42,13 +42,11 @@
    <span><b>Lolisoft</b> <span>WiFi Radar</span></span>
   </a>
   <nav aria-label="Main">
-   <span class="navLabel">Workspace</span>
    <a href="#overview"><i data-icon="grid"></i>Overview</a>
    <a href="#sensors"><i data-icon="plug"></i>Sensors</a>
    <a href="#lab"><i data-icon="lab"></i>Lab</a>
    <a href="#training"><i data-icon="learn"></i>Training</a>
-   <a href="#events"><i data-icon="list"></i>Event log</a>
-   <span class="navLabel">Device</span>
+   <a href="#events"><i data-icon="list"></i>Event log<span id="eventCount" hidden></span></a>
    <a href="#system"><i data-icon="chip"></i>System</a>
    <a href="#settings"><i data-icon="tune"></i>Settings</a>
    <a href="#wifi"><i data-icon="wifi"></i>Wi-Fi</a>
@@ -71,11 +69,11 @@
    <div class="actions"><button id="connect" class="btn"><i data-icon="plug"></i><span>Connect device</span></button><button id="calibrate" class="btn primary"><i data-icon="target"></i>Calibrate</button></div>
   </div>
   <div id="notice" hidden role="status"></div>
-  <div class="card insights" id="insights">
+  <div class="insights" id="insights">
    <a href="#training"><span><i data-icon="learn"></i>Motion pattern <i data-icon="arrow"></i></span><strong id="patternName">—</strong><small id="patternHint">Waiting for samples</small></a>
    <a href="#events"><span><i data-icon="history"></i>Last motion</span><strong id="lastMovement">—</strong><small id="holdHint">Waiting for samples</small></a>
    <button id="sceneInfo"><span><i data-icon="changed"></i>Room baseline</span><strong id="sceneName">—</strong><small id="sceneHint">Waiting for samples</small></button>
-   <a href="#settings"><span><i data-icon="pulse"></i>Sample quality</span><strong id="qualityName">—</strong><small id="qualityHint">Waiting for samples</small></a>
+   <a href="#settings" id="sampleQuality" data-status="waiting"><span><i data-icon="pulse"></i>Sample quality</span><strong id="qualityName">—</strong><small id="qualityHint">Waiting for samples</small></a>
   </div>
   <div class="monitor">
    <article class="card field">
@@ -129,7 +127,7 @@
      <div class="legend"><span><b></b>Activity</span><span><b></b>Threshold <span id="threshold"></span></span>
       <span id="chartStats">Avg <strong id="chartAvg">—</strong> Peak <strong id="chartPeak">—</strong></span>
      </div>
-     <div id="graph"><canvas id="trace" tabindex="0" role="img" aria-label="Signal activity over time. Use left and right arrows to inspect samples." aria-describedby="chartStats"></canvas><output id="tooltip" hidden></output></div>
+     <div id="graph"><canvas id="trace" tabindex="0" role="img" aria-label="Signal activity over time. Green squares show the peak for each interval. Use left and right arrows to inspect samples." aria-describedby="chartStats tooltip"></canvas><output id="tooltip" hidden></output></div>
     </article>
     <div class="metrics">
      <article class="card metric"><h2><i data-icon="wifi"></i>Wi-Fi signal</h2><div class="num"><strong id="rssi">—</strong> dBm</div><canvas id="sigChart" aria-label="Signal strength history"></canvas></article>

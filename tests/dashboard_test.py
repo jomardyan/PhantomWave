@@ -30,6 +30,21 @@ with sync_playwright() as pw:
     page.wait_for_function("document.fonts.status === 'loaded'")
     assert page.locator("#rate").inner_text() != '—'
     capture("preview")
+    assert page.locator("#eventCount").is_visible()
+    assert int(page.inner_text("#eventCount")) == page.evaluate("events.length")
+    assert page.evaluate("""() => {
+        const samples = [{t:0,a:8},{t:2,a:49},{t:3,a:10},{t:5,a:null},
+                         {t:10,a:0},{t:20,a:75}];
+        return activityPeaks(samples,0,20,4).map(s => s && [s.t,s.a]);
+    }""") == [[2,49],None,[10,0],[20,75]]
+    for seconds in (60, 300, 900, 60):
+        page.click(f'[data-range="{seconds}"]')
+        trace = page.locator("#trace")
+        box = trace.bounding_box()
+        trace.hover(position={"x": box["width"] / 2, "y": box["height"] - 28})
+        page.wait_for_function("document.querySelector('#tooltip').textContent.startsWith('Peak · ')")
+        assert "/ 100" in page.inner_text("#tooltip")
+        page.locator("#room").hover()
     for mode in ["heat", "map", "radar"]:
         page.locator('[data-view="'+mode+'"]').click()
         assert page.locator("#"+mode).is_visible()
@@ -69,10 +84,15 @@ with sync_playwright() as pw:
         page.click("#export")
     assert ",motion," in file.value.path().read_text()
     page.click("nav a[href='#overview']")
-    for width in [1024, 820, 390, 320]:
+    for width in [1024, 971, 820, 781, 780, 390, 320]:
         page.set_viewport_size({"width":width, "height":860})
         page.wait_for_timeout(125)
         assert page.evaluate("document.body.scrollWidth <= innerWidth"),width
+        assert page.evaluate("""() => {
+            const nav = document.querySelector('nav');
+            return nav.scrollWidth <= nav.clientWidth &&
+                Array.from(nav.querySelectorAll('a')).every(a => a.getBoundingClientRect().right <= innerWidth);
+        }"""),width
         if width==390: capture("phone")
     page.click("#calibrate")
     page.click("#confirm")

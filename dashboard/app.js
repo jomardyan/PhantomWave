@@ -190,6 +190,8 @@ function eventHtml(e,expanded){
 }
 function renderEvents(){
   const rows=filtered(),pages=Math.max(1,Math.ceil(rows.length/12));page=Math.min(page,pages-1);
+  $('eventCount').hidden=!events.length;
+  write('eventCount',events.length);
   function show(id,list,full){
     $(id).innerHTML=list.length?list.map(e=>eventHtml(e,full)).join(''):'<div class="empty">No events to show yet.</div>';
     for(const node of $(id).querySelectorAll('.where'))node.textContent=room;
@@ -624,11 +626,43 @@ function syncAnimation(){
 }
 reduced.addEventListener('change',()=>{syncAnimation();drawCharts();});
 document.addEventListener('visibilitychange',syncAnimation);
+// Each square spans an equal time interval, including intervals with no data.
+function activityPeaks(samples,start,span,count){
+  const peaks=Array(count).fill(null);
+  for(const sample of samples){
+    const i=Math.floor((sample.t-start)*count/span);
+    if(i<0||i>count||sample.a===null)continue;
+    const index=Math.min(i,count-1);
+    if(!peaks[index]||sample.a>peaks[index].a)peaks[index]=sample;
+  }
+  return peaks;
+}
+function peakStrip(c,peaks,left,right,top){
+  const width=(right-left)/peaks.length;
+  const size=Math.min(11,width-1.6);
+  const colors=themeColor('peaks').split(' ');
+  const focus=cursor!==null&&cursorY>=top-4&&cursorY<top+16&&cursor>=left&&cursor<=right
+    ?Math.min(peaks.length-1,Math.floor((cursor-left)/width)):-1;
+  peaks.forEach((s,i)=>{
+    const x=left+(i+.5)*width-size/2;
+    c.beginPath();c.roundRect(x,top,size,size,Math.min(2,size/4));
+    if(s){
+      c.fillStyle=colors[clamp(Math.floor(s.a/20),0,4)];
+      c.fill();
+    }
+    if(!s||i===focus){
+      c.strokeStyle=themeColor(i===focus?'text':'line');
+      c.lineWidth=i===focus?1.5:1;c.stroke();
+    }
+  });
+  return focus;
+}
 function plot(id,key,color,seconds,full=false){
   const frame=context(id);if(!frame)return;
   const [c,w,h]=frame,now=Date.now(),start=now-seconds*1000;
   const samples=historyData.filter(v=>v.t>=start&&v[key]!==null);
-  const l=full?30:0,r=full?w-8:w,top=full?9:4,bottom=full?h-24:h;
+  const l=full?30:0,r=full?w-8:w,top=full?9:4,bottom=full?h-39:h;
+  let peakSample;
   const x=t=>l+(r-l)*(t-start)/(seconds*1000);
   let min=0,max=100;
   if(!full){
@@ -655,13 +689,15 @@ function plot(id,key,color,seconds,full=false){
       c.fillText(text,l+(r-l)*i/count,h-6);
     }
     c.setLineDash([5,5]);line(c,l,y(state.threshold),r,y(state.threshold),themeColor('amber'),1.4);c.setLineDash([]);
+    const peaks=activityPeaks(samples,start,seconds*1000,r-l<410?30:60);
+    peakSample=peaks[peakStrip(c,peaks,l,r,bottom+7)];
   }
   if(!samples.length){
     if(full){c.fillStyle=themeColor('muted');c.textAlign='center';c.fillText(state.state==='calibrating'?'Learning baseline…':'Waiting for samples…',(r+l)/2,y(60));}
     return;
   }
   const grad=c.createLinearGradient(0,top,0,bottom);
-  grad.addColorStop(0,color+'42');grad.addColorStop(1,color+'04');
+  grad.addColorStop(0,color+'54');grad.addColorStop(1,color+'06');
   // Plot genuine gaps rather than drawing a continuous line across an outage.
   let path,first,prev;
   function paint(){
@@ -679,10 +715,16 @@ function plot(id,key,color,seconds,full=false){
   if(now-prev.t<1600){glow(c,x(prev.t),y(prev[key]),10,color+'ab');circle(c,x(prev.t),y(prev[key]),3.5,color,themeColor('panel'),1.2);}
   if(cursor!==null||selectedTime!==null){
     const target=selectedTime===null?cursor:x(selectedTime);
-    const pt=samples.reduce((a,s)=>Math.abs(x(s.t)-target)<Math.abs(x(a.t)-target)?s:a);
+    const tip=$('tooltip');
+    if(peakSample===null){
+      tip.hidden=false;write('tooltip','No samples');
+      tip.style.left=clamp(target-42,0,w-104)+'px';tip.style.top=Math.max(0,bottom-30)+'px';
+      return;
+    }
+    const pt=peakSample||samples.reduce((a,s)=>Math.abs(x(s.t)-target)<Math.abs(x(a.t)-target)?s:a);
     const xx=x(pt.t),yy=y(pt[key]);line(c,xx,top,xx,bottom,themeColor('muted')+'aa');circle(c,xx,yy,4,color,themeColor('panel'),1.5);
-    const tip=$('tooltip');tip.hidden=false;write('tooltip',clock(pt.t)+'  ·  '+pt[key]+' / 100');
-    tip.style.left=clamp(xx-60,0,w-130)+'px';tip.style.top=Math.max(0,yy-39)+'px';
+    tip.hidden=false;write('tooltip',(peakSample?'Peak · ':'')+clock(pt.t)+'  ·  '+pt[key]+' / 100');
+    tip.style.left=clamp(xx-65,0,w-162)+'px';tip.style.top=Math.max(0,yy-39)+'px';
   }
 }
 let heatPointer;
@@ -749,15 +791,19 @@ function drawCharts(){
   if(view==='heat')drawHeat();
   else if(reduced.matches)drawRadar(0);
 }
-let selectedTime=null;
-function clearCursor(){cursor=selectedTime=null;$('tooltip').hidden=true;drawCharts();}
-$('trace').onpointermove=e=>{selectedTime=null;cursor=e.clientX-$('trace').getBoundingClientRect().left;drawCharts();};
-$('trace').onpointerleave=()=>{if(selectedTime===null)clearCursor();};
-$('trace').onblur=clearCursor;
+let selectedTime=null,cursorY=null;
+function clearCursor(){cursor=cursorY=selectedTime=null;$('tooltip').hidden=true;drawCharts();}
+$('trace').onpointermove=$('trace').onpointerdown=e=>{
+  const box=$('trace').getBoundingClientRect();
+  selectedTime=null;cursor=e.clientX-box.left;cursorY=e.clientY-box.top;drawCharts();
+};
+$('trace').onpointerleave=e=>{if(e.pointerType!=='touch'&&selectedTime===null)clearCursor();};
+$('trace').onblur=$('trace').onpointercancel=clearCursor;
 $('trace').onkeydown=e=>{
   if(e.key==='Escape')return clearCursor();
   if(!['Home','End','ArrowLeft','ArrowRight'].includes(e.key))return;
   e.preventDefault();
+  cursor=cursorY=null;
   const start=Date.now()-range*1000;
   const samples=historyData.filter(s=>s.t>=start&&s.a!==null);
   if(!samples.length)return;

@@ -114,8 +114,11 @@ function renderInsights(){
   write('holdHint',!valid?'Waiting for samples':s.state==='motion'?shortTime(st.activeMs,true)+' in motion':s.presence&&age!==null?'Hold · '+Math.max(0,Math.ceil(s.hold-age/1000))+'s left':'Hold · '+s.hold+'s');
   write('sceneName',!valid?'—':s.sceneChanged?'Changed':s.state==='motion'?'In motion':s.sceneScore>=50?'Settling':'Stable');
   write('sceneHint',valid?(s.sceneScore??'—')+'/100 signal shift':s.state==='calibrating'?'Learning baseline':'Waiting for samples');
-  write('qualityName',lastPacket&&s.quality!=null?s.quality+' / 100':'—');
-  write('qualityHint',valid?(s.unstable?'Unstable sampling':(s.activeBands??'—')+' of 24 bands active'):'Waiting for samples');
+  const measured=!!lastPacket&&valid&&Number.isFinite(s.quality);
+  const quality=measured?(s.unstable?'unstable':'stable'):'waiting';
+  if($('sampleQuality').dataset.status!==quality)$('sampleQuality').dataset.status=quality;
+  write('qualityName',measured?s.quality+' / 100':'—');
+  write('qualityHint',measured?(s.unstable?'Unstable sampling':(s.activeBands??'—')+' of 24 bands active'):'Waiting for samples');
   renderLed();
   if(section==='settings')renderDiagnostics();
   if(section==='training')renderTraining(t,pattern,count);

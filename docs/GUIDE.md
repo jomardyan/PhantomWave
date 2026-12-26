@@ -66,7 +66,7 @@ The OLED uses no sensor slot. Under **Sensors → GPIO assignments**, select GPI
 The ESP32 dashboard and the standalone demo include searchable help. Search runs locally without internet access.
 
 - **For a quick explanation**, tap an **ⓘ** beside a section label. You can also hover over it or use **Tab** to focus it. Follow the link in the tip for the full guide entry.
-- **To change the theme**, select **Appearance** in the sidebar or tap the sun or moon on a phone. Choose System, Light or Dark, then Low, Standard or High contrast. Settings are saved in this browser.
+- **To change the theme**, select **Appearance** at the top right or tap the sun or moon on a phone. Choose System, Light or Dark, then Low, Standard or High contrast. Settings are saved in this browser.
 - **To find a topic**, choose **Help** or press **?**. The **Field guide** prioritizes the current section. Search for a term such as **calibration** and choose **Open page** when the entry links to a dashboard page.
 - **To dismiss help**, press **Escape** or use the guide’s close button.
 
@@ -97,7 +97,9 @@ The setup network is open, limited to one client, and has no internet forwarding
 
 The activity score runs from 0 to 100 and measures relative channel variation. A single Wi-Fi link cannot tell you where a person is.
 
+- **Sample quality** turns red when the board reports unstable sampling. A gray card with a dash means readings are unavailable. Open the card to check signal diagnostics in Settings.
 - **Motion radar** shows 24 frequency bands. In light mode, band 01 starts at the top and the numbers increase clockwise. Higher scores extend farther from the center. Blue circles mark up to three distinct peaks.
+- **Signal activity** shows the last 1, 5 or 15 minutes. The squares under the line divide that range into 60 equal intervals, or 30 on smaller charts. Tap a green square for the interval’s peak score and time. Empty outlines mark intervals without samples.
 - **Activity heatmap** shows the same bands over the past minute. The newest samples appear on the right. In light mode, the radar rim and heatmap share a scale from pale teal for quiet readings to deep blue for strong activity. Stripes indicate missing samples. In dark mode, warmer colors indicate stronger activity and dark gaps indicate missing samples.
 - **Inspect a reading** by tapping or hovering over a radar sector or heatmap cell. With the chart focused, use the arrow keys to explore and Escape to clear. On the heatmap, up and down change the band and left and right move one second at a time.
 - **Room layout** lets you drag the router and ESP32 symbols to record their placement in this browser.

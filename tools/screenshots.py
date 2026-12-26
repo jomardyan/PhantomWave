@@ -25,7 +25,7 @@ def capture(out):
         if os.name == "nt" and not Path(pw.chromium.executable_path).exists():
             opts["channel"] = "msedge"
         browser = pw.chromium.launch(headless=True, **opts)
-        page = browser.new_page(viewport={"width": 1392, "height": 758},
+        page = browser.new_page(viewport={"width": 1392, "height": 900},
                                 timezone_id="UTC", locale="en-GB", color_scheme="light")
         page.set_default_timeout(7000)
         page.route("http://**/*", lambda route: route.abort())

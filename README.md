@@ -58,7 +58,9 @@ uv run --with esptool==5.7.0 tools/flash.py --chip esp32s3 --port COM3
 
 ## Dashboard appearance and help
 
-Open **Appearance** in the sidebar or tap the sun or moon on a phone. Choose **System** to follow your device, or select **Light** or **Dark**. Set contrast independently to **Low**, **Standard** or **High**. Your browser remembers both choices when local storage is available.
+Open **Appearance** at the top right or tap the sun or moon on a phone. Choose **System** to follow your device, or select **Light** or **Dark**. Set contrast independently to **Low**, **Standard** or **High**. Your browser remembers both choices when local storage is available.
+
+The colored cards on **Overview** summarize the motion pattern, last movement, room baseline and sample quality. The green squares below **Signal activity** show the peak score in each time interval. Tap or hover over a square to see when the peak occurred. An empty outline means that interval has no samples.
 
 The signal activity chart shows the average and peak of available samples for the selected time range. Hover over the chart or focus it and use the arrow keys to inspect samples. **Home** and **End** jump to the earliest and latest available points.
 

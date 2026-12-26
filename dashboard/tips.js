@@ -18,7 +18,7 @@ window.RadarTips = [
   ['#labTop h1', 'Getting started in Signal Lab',
     'Try Ghost Replay after a walk. To explore your signal without recording an example, open Wi-Fi Sculpture or Micro-motion.', 'lab'],
   ['#overview .chart > .row > h2', 'Activity and threshold',
-    'The score rises as the Wi-Fi signal changes. Compare a quiet minute with a walk across the room to see how often each crosses the dashed threshold.', 'settings'],
+    'The dashed line is the motion threshold. Each green square shows the peak score for that interval. Tap or hover over a square to see its peak and time. Empty outlines mark missing samples.', 'settings'],
   ['#overview .metric:not(.purple) h2', 'Signal strength',
     'A value closer to zero means a stronger signal. For example, −55 dBm is stronger than −75 dBm.', 'troubleshooting'],
   ['#overview .metric.purple h2', 'Samples per second',
