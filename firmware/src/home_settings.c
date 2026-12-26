@@ -1,5 +1,15 @@
 #include "home_settings.h"
 
+#include <stdio.h>
+
+void home_format_setup_code(uint32_t number, char hap[11], char display[10])
+{
+    unsigned n = number % 100000000u;
+    // Espressif HAP expects 3-2-3. Match the Home entry field on both screens.
+    snprintf(hap, 11, "%03u-%02u-%03u", n / 100000, n / 1000 % 100, n % 1000);
+    snprintf(display, 10, "%04u-%04u", n / 10000, n % 10000);
+}
+
 // Store all preferences in one NVS entry. Never write the automatically
 // rotating page to flash. A missing entry preserves the two legacy switches.
 home_settings_t home_settings_load(bool pages, uint8_t old_options, uint32_t saved)

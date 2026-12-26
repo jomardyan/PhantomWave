@@ -68,7 +68,7 @@ static bool ready, paired, requested;
 static home_settings_t settings;
 static int64_t visible_until, identify_until;
 static char accessory[24];
-static char pin[11];
+static char display_pin[10];
 static home_sample_t latest;
 static home_output_t reading;
 static uint32_t saved_options;
@@ -155,7 +155,7 @@ bool radar_homekit_screen(char text[11])
     // Identify is remotely callable. Only a physical button may reveal a PIN.
     bool show = now < visible_until;
     bool identify = now < identify_until;
-    if (show && ready && !paired) memcpy(text, pin, sizeof(pin));
+    if (show && ready && !paired) memcpy(text, display_pin, sizeof(display_pin));
     else if (show) strcpy(text, paired ? "Paired" : "Starting");
     else if (identify) strcpy(text, "Identify");
     portEXIT_CRITICAL(&lock);
@@ -188,10 +188,9 @@ static bool setup_credentials(void)
         n = esp_random();
     } while (n >= 4200000000U || (n % 100000000U) % 11111111U == 0 ||
              n % 100000000U == 12345678U || n % 100000000U == 87654321U);
-    n %= 100000000U;
-    snprintf(pin, sizeof(pin), "%03u-%02u-%03u",
-             (unsigned)(n / 100000), (unsigned)(n / 1000 % 100), (unsigned)(n % 1000));
-    hap_set_setup_code(pin);
+    char hap_pin[11];
+    home_format_setup_code(n, hap_pin, display_pin);
+    hap_set_setup_code(hap_pin);
 
     // The setup identifier is persistent and independent of the PIN.
     char id[5] = {0};

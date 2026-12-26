@@ -15,6 +15,8 @@ typedef struct {
     uint64_t next_page_ms;
 } home_settings_t;
 
+// The same eight digits, grouped separately for the SDK and the device screen.
+void home_format_setup_code(uint32_t number, char hap[11], char display[10]);
 home_settings_t home_settings_load(bool pages, uint8_t old_options, uint32_t saved);
 uint32_t home_settings_pack(const home_settings_t *cfg);
 bool home_settings_set(home_settings_t *cfg, home_control_id_t control, int value, uint64_t now_ms);

@@ -279,7 +279,7 @@ def main():
                     rotate=True, calibrating=False, page=0, rotateSeconds=10,
                     strongThreshold=75, accessory="WiFi Radar A1F2")
         # Unexpected private fields from a future or malformed frame must stay out of the UI.
-        home.update(pin="821-47-395", controller="private-controller-fixture")
+        home.update(pin="8214-7395", controller="private-controller-fixture")
         update(board="ESP32", state="motion", activity=83)
         expect(find("#homeShortcut")).to_be_visible()
         expect(find("#homeShortcut")).to_have_attribute("href", "#settings/home")

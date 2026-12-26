@@ -2,6 +2,18 @@
 
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
+
+static void check_setup_code(void)
+{
+    char hap[11], display[10];
+    home_format_setup_code(87160324u, hap, display);
+    assert(!strcmp(hap, "871-60-324") && !strcmp(display, "8716-0324"));
+    home_format_setup_code(90001u, hap, display);
+    assert(!strcmp(hap, "000-90-001") && !strcmp(display, "0009-0001"));
+    home_format_setup_code(4199999998u, hap, display);
+    assert(!strcmp(hap, "999-99-998") && !strcmp(display, "9999-9998"));
+}
 
 static void check_migration(void)
 {
@@ -119,6 +131,7 @@ static void check_pause(void)
 
 int main(void)
 {
+    check_setup_code();
     check_migration();
     check_bounds();
     check_c3();

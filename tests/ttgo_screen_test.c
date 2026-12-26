@@ -38,9 +38,13 @@ static void check_homekit(ttgo_view_t *v)
     v->page = TTGO_STATS;
     render(v);
     memcpy(normal, screen, sizeof(normal));
-    strcpy(v->homekit, "888-88-882");
+    strcpy(v->homekit, "0000-0004");
     render(v);
     memcpy(code, screen, sizeof(code));
+    // The widest valid code uses seven zeros and a four. Verify the outer
+    // digits and the centered dash in the large font on the setup panel.
+    assert(code[73][46] != code[73][16] && code[75][192] != code[75][223]);
+    assert(code[73][TTGO_WIDTH / 2] != code[72][TTGO_WIDTH / 2]);
     assert(memcmp(normal, code, sizeof(code)));
     v->page = TTGO_HEAT;
     render(v);
@@ -61,7 +65,7 @@ static void check_homekit(ttgo_view_t *v)
         v->homekit[0] = 0;
         render(v);
         memcpy(normal, screen, sizeof(normal));
-        strcpy(v->homekit, "222-22-223");
+        strcpy(v->homekit, "2222-2223");
         render(v);
         assert(!memcmp(normal, screen, sizeof(normal)));
     }

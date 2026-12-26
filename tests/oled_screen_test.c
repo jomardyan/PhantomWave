@@ -76,10 +76,13 @@ static void check_homekit(void)
     oled_view_t v = {.ip = "192.168.10.121"};
     oled_frame_t normal, code, next;
     oled_render(&normal, &v, NULL, "");
-    strcpy(v.homekit, "888-88-882");
+    strcpy(v.homekit, "0000-0004");
     oled_render(&code, &v, NULL, "");
-    // Both ends of the widest possible code fit at double height.
-    assert(code.page[2][11] && code.page[2][59]);
+    // Nine full-width glyphs occupy 44 columns, with a centered dash.
+    assert(!code.page[2][13] && code.page[2][14]);
+    assert(code.page[2][57] && !code.page[2][58]);
+    for (int x = 34; x <= 37; ++x)
+        assert(lit(&code, x, 19) && lit(&code, x, 20) && !lit(&code, x, 21));
     assert(memcmp(&normal, &code, sizeof(code)));
     oled_render(&next, &v, "Lolisoft Radar-1A2B", "connected");
     assert(!memcmp(&normal, &next, sizeof(normal)));
@@ -93,7 +96,7 @@ static void check_homekit(void)
     assert(!memcmp(&normal, &next, sizeof(normal)));
     v.ip[0] = 0;
     oled_render(&normal, &v, NULL, "");
-    strcpy(v.homekit, "222-22-223");
+    strcpy(v.homekit, "2222-2223");
     oled_render(&next, &v, NULL, "");
     assert(!memcmp(&normal, &next, sizeof(normal)));
 }
