@@ -1,0 +1,57 @@
+/* The settings panel uses the same palette and focus cues as Overview. */
+#homeShortcut{padding:3px 6px;gap:5px}
+#appleHome{grid-column:1/-1;scroll-margin-top:16px}
+#appleHome:has(+.diagnostics):not([hidden])+.diagnostics{grid-column:1/-1}
+#homeName{font-size:13px;color:var(--muted)}
+#appleHome dl{display:flex;flex-wrap:wrap;gap:14px}
+#appleHome dl>div{flex:1;min-width:110px}
+#appleHome dd{font-variant-numeric:tabular-nums}
+#appleHome #homeSignal{margin-top:14px}
+#appleHome h3{font-size:16px;font-weight:680}
+.homeColumns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px;margin:6px 0 16px}
+.homeColumns section{min-width:0}
+.homeSetting{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:75px;padding:13px 0;border-bottom:1px solid var(--faint)}
+.homeSetting span{display:block;color:var(--muted);font-size:13px;line-height:1.55;margin-top:3px}
+.homeSetting .btn{font-size:13px;padding:0 12px}
+.homeToggle{width:50px;height:48px;position:relative;flex-shrink:0;border-radius:10px}
+.homeToggle:before,.homeToggle:after{content:"";position:absolute}
+.homeToggle:before{inset:10px 1px;border-radius:14px;background:var(--soft);border:1px solid var(--muted)}
+.homeToggle:after{left:6px;width:18px;height:18px;border-radius:50%;background:var(--muted);transition:transform .15s}
+.homeToggle[aria-checked=true]:before{background:var(--green);border-color:var(--green)}
+.homeToggle[aria-checked=true]:after{background:var(--on-accent);transform:translateX(20px)}
+.homeToggle:hover:before{outline:2px solid var(--control);outline-offset:2px}
+#appleHome #homeConfig label{font-size:14px;gap:8px;margin:20px 0 3px}
+#homeConfig output{font-variant-numeric:tabular-nums;white-space:nowrap}
+#appleHome #homeConfig input{display:block;height:34px;margin:0}
+#homePages .seg{margin-top:17px}
+#homePages .seg button{flex:1;min-width:0;height:42px;gap:6px;font-size:13px}
+#homePages .seg button .ico{width:16px}
+#appleHome #homeConfig p,#appleHome #homeControls p{font-size:13px;color:var(--muted);line-height:1.6}
+#homeReadings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:16px;margin-top:12px;background:var(--soft);border-radius:10px}
+#homeReadings div{font-size:12px;color:var(--muted)}
+#homeReadings b{display:block;margin-top:3px;font-size:16px;font-variant-numeric:tabular-nums}
+#appleHome #homeConfig #homeFeedback{color:var(--green)}
+#appleHome #homeConfig #homeFeedback.error{color:var(--red)}
+#homeFeedback:empty{display:none}
+#homeControls{border-top:1px solid var(--line);margin-top:18px}
+#homeConfig:not([hidden])+#homeControls #homeGestures{display:grid;gap:18px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#appleHome #homeConfig:not([hidden])+#homeControls #homeGestures li{display:flex;gap:5px;flex-direction:column;background:var(--soft);padding:14px 16px;border:0;border-radius:10px}
+#appleHome #homeConfig:not([hidden])+#homeControls #homeGestures li span{max-width:100%}
+@media(max-width:860px){
+ .homeColumns{grid-template-columns:1fr;gap:0}
+ #homeConfig:not([hidden])+#homeControls #homeGestures{gap:9px}
+}
+@media(max-width:560px){
+ #appleHome dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #homeReadings{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #homeConfig:not([hidden])+#homeControls #homeGestures{grid-template-columns:1fr}
+ #appleHome #homeConfig:not([hidden])+#homeControls #homeGestures li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:9px;padding:12px}
+ #homeJump{width:100%}
+ #homePages .seg button .ico{display:none}
+ .homeSetting{gap:8px}
+ #homePages .seg button{padding-inline:3px}
+}
+@media(forced-colors:active){
+ .homeToggle:after{background:ButtonText!important}
+ .homeToggle:before{border:2px solid ButtonText!important}
+}

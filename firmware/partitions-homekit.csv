@@ -1,0 +1,6 @@
+# Same offsets as partitions.csv. Only HomeKit uses the additional storage.
+# Name,   Type, SubType, Offset,  Size
+nvs,      data, nvs,     0x9000,  0x6000
+phy_init, data, phy,     0xf000,  0x1000
+factory,  app,  factory, 0x10000, 0x300000
+homekit,  data, nvs,     0x310000, 0x10000

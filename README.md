@@ -2,7 +2,7 @@
 
 Build a **camera-free motion sensor** with one [ESP32 board](#compatible-esp32-boards) and your existing 2.4 GHz router. Lolisoft WiFi Radar uses Wi-Fi Channel State Information (CSI) to detect movement, measure lasting changes in a room and display activity in a local web dashboard.
 
-[Quick start](#quick-start) · [Sensors](#sensors-and-gpio) · [Field guide](#offline-field-guide) · [Signal Lab](#signal-lab) · [Heatmap and placement](#wi-fi-csi-heatmap-and-router-placement) · [Motion training](#train-the-sensor-to-compare-walking-and-object-movement) · [System](#esp32-system-monitor) · [Home Assistant](#home-assistant-mqtt-and-local-api) · [Release notes](docs/releases/v3.4.0.md) · [MIT license](LICENSE)
+[Quick start](#quick-start) · [Sensors](#sensors-and-gpio) · [Appearance and help](#dashboard-appearance-and-help) · [Signal Lab](#signal-lab) · [Heatmap and placement](#wi-fi-csi-heatmap-and-router-placement) · [Motion training](#train-the-sensor-to-compare-walking-and-object-movement) · [System](#esp32-system-monitor) · [Smart home](#smart-home) · [Home Assistant](#home-assistant-mqtt-and-local-api) · [Release notes](docs/releases/v3.4.0.md) · [MIT license](LICENSE)
 
 ![Lolisoft WiFi Radar dashboard showing a motion event, signal activity above the threshold, a walking match and Wi-Fi sample quality](docs/dashboard.png)
 
@@ -56,9 +56,13 @@ uv run --with esptool==5.7.0 tools/flash.py --chip esp32s3 --port COM3
   <img src="docs/mobile-motion-dashboard.png" width="244" alt="Mobile dashboard displaying a motion alert and the Calibrate button">
 </p>
 
-## Offline Field guide
+## Dashboard appearance and help
 
-Select **?** in the top right of the dashboard to search the **Field guide**. Topics for the current page appear first. Try searching for **calibration** or **heatmap**, then choose **Open page** where available. For a quick tip, tap an **ⓘ** beside a label, hover over it or focus it with the keyboard. Help works offline on the ESP32 and in the demo.
+Open **Appearance** in the sidebar or tap the sun or moon on a phone. Choose **System** to follow your device, or select **Light** or **Dark**. Set contrast independently to **Low**, **Standard** or **High**. Your browser remembers both choices when local storage is available.
+
+The signal activity chart shows the average and peak of available samples for the selected time range. Hover over the chart or focus it and use the arrow keys to inspect samples. **Home** and **End** jump to the earliest and latest available points.
+
+Select **Help** or press **?** to search the **Field guide**. Topics for the current page appear first. Try searching for **calibration** or **heatmap**, then choose **Open page** where available. For a quick tip, tap an **ⓘ** beside a label, hover over it or focus it with the keyboard. Help works offline on the ESP32 and in the demo.
 
 ![Searchable offline Field guide in the Lolisoft WiFi Radar dashboard for ESP32 Wi-Fi CSI sensing](docs/field-guide.png)
 
@@ -89,7 +93,7 @@ Place the board and router on opposite sides of the area you want to monitor. Ke
 | One minute of Wi-Fi activity | Room layout |
 | --- | --- |
 | ![CSI heatmap showing short bursts of activity across 24 frequency bands over 60 seconds](docs/wifi-csi-heatmap.png) | ![Floor plan with the router and ESP32 placed on opposite sides of a room](docs/esp32-router-placement.png) |
-| Each row is a frequency band. Warmer colors indicate more change. Press a cell for its score and age. | Drag the icons to record your installation. The line shows the path you configured. |
+| Each row is a frequency band. In light mode, darker cells show more activity. Tap a cell for its score and age. | Drag the icons to record your installation. The line shows the path you configured. |
 
 The circular radar and heatmap visualize signal changes. A single Wi-Fi link cannot determine a person’s direction, distance or position. [Learn how the ESP32 processes CSI](docs/GUIDE.md#how-the-esp32-processes-wi-fi-csi).
 
@@ -144,6 +148,20 @@ Open **System** in the top navigation to see estimated CPU load per core, the bu
 ![ESP32 system monitor with CPU and memory charts, FreeRTOS task activity and board diagnostics](docs/system.png)
 
 The browser requests a sample once a second while **System** is visible. **Pause** stops those requests while motion sensing continues. Choose **Download report** to save a local JSON snapshot with recent readings. [How to read the system monitor](docs/GUIDE.md#read-the-system-monitor)
+
+## Smart home
+
+Open [Smart Home.cmd](Smart%20Home.cmd) in the extracted smart home package. Choose Apple Home on a TTGO T-Display or ESP32-C3 Super Mini OLED, a Matter companion for Google Home or Tuya, or standalone firmware. See [installation and pairing](docs/SMART_HOME.md) for the build steps, controller requirements and limitations.
+
+**Apple Home** runs directly on the board. Follow the live link on **Overview** or open **Settings → Apple Home** to check pairing and adjust the controls. Use the dashboard for graphs and numeric readings. The [built-in Home app ignores custom characteristics](https://github.com/HomeSpan/HomeSpan/blob/master/docs/FAQ.md). Compatible third-party HomeKit clients can read [eight additional metrics](docs/SMART_HOME.md#homekit-metrics).
+
+- **Motion** reports movement and **Occupancy** stays active for the configured hold time. **Strong Motion** triggers when accepted motion reaches a score of 75 by default. Adjust it from 1–100. The trigger lasts two seconds after the last qualifying sample. **Room Change** shows **Open** when the Wi-Fi baseline changes and **Closed** when it returns to normal. It cannot tell whether a door is open.
+- **Radar Alerts** starts on. Turn it off to pause HomeKit detections, gesture presses and activity counts. Local sensing and counters, MQTT and Matter continue. **Noise Filter** starts on and screens out trained disturbances. You can also calibrate the radar and assign actions to three [gesture buttons](docs/SMART_HOME.md#apple-home-controls).
+- **Radar Display** controls the screen. On TTGO, **Show Activity**, **Show Heatmap** and **Show Stats** wake the display and select a page. **Auto Rotate** starts off and defaults to 10 seconds per page, adjustable from 5–120 seconds. Selecting a page stops rotation. With USB on the left and the screen awake, tap the lower button to advance manually.
+
+Use the [local control API](docs/SMART_HOME.md#local-control-api) only on a trusted LAN. The dashboard uses plain HTTP without a login.
+
+The experimental Matter companion reads the radar over the LAN and needs a computer that stays on. It uses the recent-motion hold time by default. A stationary person can go undetected.
 
 ## Home Assistant, MQTT and local API
 

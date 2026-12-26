@@ -71,7 +71,7 @@ static void right_label(strip_t s, int y, const char *text, bool large, uint16_t
     label(s, TTGO_WIDTH - 9 - ttgo_text_width(text, large), y, text, large, color);
 }
 
-static void header(strip_t s, const ttgo_view_t *v)
+static void header(strip_t s, const ttgo_view_t *v, bool homekit)
 {
     if (s.y >= 25) return;
     const char *titles[] = {"WiFi Radar", "24 CSI bands", "Statistics"};
@@ -79,7 +79,7 @@ static void header(strip_t s, const ttgo_view_t *v)
         int height = (int[]){5,9,15,7,11}[i];
         rect(s, 9 + 3*i, 12 - height/2, 2, height, CYAN);
     }
-    label(s, 29, 8, titles[v->page], false, WHITE);
+    label(s, 29, 8, homekit ? "Apple Home" : titles[v->page], false, WHITE);
     if (v->setup != TTGO_STA) right_label(s, 8, "WI-FI SETUP", false, CYAN);
     else if (!v->ip[0]) right_label(s, 8, "OFFLINE", false, AMBER);
     else {
@@ -93,6 +93,20 @@ static void header(strip_t s, const ttgo_view_t *v)
         }
     }
     rect(s, 0, 24, TTGO_WIDTH, 1, RULE);
+}
+
+static void centered(strip_t s, int y, const char *text, bool large, uint16_t color)
+{
+    label(s, (TTGO_WIDTH - ttgo_text_width(text, large)) / 2, y, text, large, color);
+}
+
+static void homekit_screen(strip_t s, const char *text)
+{
+    bool code = text[0] >= '0' && text[0] <= '9';
+    centered(s, 36, code ? "Accessory setup code" : "Motion sensor", false, MUTED);
+    rect(s, 16, 55, 208, 38, PANEL);
+    centered(s, 64, text, true, code ? WHITE : GREEN);
+    centered(s, 106, code ? "Home app  +  Add Accessory" : "WiFi Radar", false, CYAN);
 }
 
 static void footer(strip_t s, const ttgo_view_t *v)
@@ -226,7 +240,12 @@ void ttgo_render(const ttgo_view_t *v, unsigned y, uint16_t *pixels)
 {
     strip_t s = {(int)y, pixels};
     rect(s, 0, s.y, TTGO_WIDTH, TTGO_ROWS, BG);
-    header(s, v);
+    bool homekit = v->setup == TTGO_STA && v->ip[0] && v->homekit[0];
+    header(s, v, homekit);
+    if (homekit) {
+        homekit_screen(s, v->homekit);
+        return;
+    }
     switch (v->page) {
     case TTGO_HEAT: heatmap(s, v); break;
     case TTGO_STATS: statistics(s, v); break;

@@ -8,6 +8,8 @@ The bundled DM Sans font is copyright 2014 The DM Sans Project Authors. See the 
 
 ## ESP-IDF and components
 
+The optional Apple Home profiles use [Espressif's HomeKit SDK](https://github.com/espressif/esp-homekit-sdk/tree/7aba0cf7804daf427142bc9be2f8285dc8f6491a). The smart home package includes the SDK notice for Espressif products and the notices for mu_srp, hkdf-sha, libsodium, jsmn, json_generator and json_parser under `docs/licenses`. The optional Matter companion installs [matter.js](https://github.com/matter-js/matter.js) and its dependencies using the included npm lockfile. Their licenses accompany the installed packages.
+
 The firmware uses [ESP-IDF v5.5](https://github.com/espressif/esp-idf/tree/v5.5) from Espressif Systems. SDK paths below are relative to that source tree, including its submodules. The [mDNS component v1.8.2](https://github.com/espressif/esp-protocols/tree/e9d7350219dfb5e39eb56e5ef60c094190888c55/components/mdns) comes from Espressif's component registry.
 
 | Component | License and notices | Original file in the SDK or named component |

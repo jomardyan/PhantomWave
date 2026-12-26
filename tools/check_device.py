@@ -8,6 +8,7 @@ import argparse
 import gzip
 import json
 import math
+import re
 import sys
 import time
 from urllib.parse import urlsplit
@@ -69,10 +70,34 @@ def validate_v2(sample):
         ids.add(event["id"])
 
 
+def validate_homekit(home, board):
+    basic = {"ready", "paired", "display", "filter", "motion", "occupied", "valid"}
+    flags = basic | {"alerts", "strong", "changed", "rotate", "calibrating"}
+    full = flags | {"page", "rotateSeconds", "strongThreshold", "accessory"}
+    # Older builds report the seven flags only. Reject partial upgrades and any
+    # extra data, particularly pairing information, in both REST and WebSocket.
+    check(isinstance(home, dict) and home.keys() in (basic, full) and
+          all(type(home[k]) is bool for k in flags.intersection(home)), "Invalid Apple Home status")
+    check(not home["motion"] or home["occupied"], "Apple Home motion without occupancy")
+    check(home["valid"] or not home["occupied"], "Apple Home occupancy without signal")
+    if home.keys() == basic:
+        return
+    check(integer(home["page"], -1, 2) and (home["page"] == -1) == (board == "ESP32-C3") and
+          (home["page"] >= 0 or not home["rotate"]), "Invalid Apple Home screen page")
+    check(integer(home["rotateSeconds"], 5, 120) and integer(home["strongThreshold"], 1, 100),
+          "Invalid Apple Home control range")
+    name = home["accessory"]
+    check(isinstance(name, str) and (not name or re.fullmatch(r"WiFi Radar [0-9A-F]{4}", name)),
+          "Invalid Apple Home accessory name")
+
+
 def validate_lab(sample):
     link = sample["linkId"]
     check(len(link) == 8 and all(c in "0123456789abcdef" for c in link), "Invalid link ID")
     check(type(sample["mqtt"]) is bool, "Invalid MQTT state")
+    if "homekit" in sample:
+        validate_homekit(sample["homekit"], sample["board"])
+
     fingerprint = sample["fingerprint"]
     check(fingerprint is None or
           (len(fingerprint) == 24 and all(integer(v, 0, 255) for v in fingerprint)),

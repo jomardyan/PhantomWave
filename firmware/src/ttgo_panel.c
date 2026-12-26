@@ -82,6 +82,16 @@ esp_err_t ttgo_panel_init(void)
     return err;
 }
 
+esp_err_t ttgo_panel_blank(void)
+{
+    if (!panel) return ESP_ERR_INVALID_STATE;
+    if (!lit) return ESP_OK;
+    esp_err_t err = gpio_set_level(BACKLIGHT, 0);
+    // The last strip of a fresh frame turns it back on. Never light an old PIN.
+    if (err == ESP_OK) lit = false;
+    return err;
+}
+
 esp_err_t ttgo_panel_draw(int y, int rows, const uint16_t *pixels)
 {
     if (!pixels || rows < 1 || rows > 15 || y < 0 || y > HEIGHT - rows)

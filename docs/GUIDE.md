@@ -66,7 +66,8 @@ The OLED uses no sensor slot. Under **Sensors → GPIO assignments**, select GPI
 The ESP32 dashboard and the standalone demo include searchable help. Search runs locally without internet access.
 
 - **For a quick explanation**, tap an **ⓘ** beside a section label. You can also hover over it or use **Tab** to focus it. Follow the link in the tip for the full guide entry.
-- **To find a topic**, select **?** at the top right. The **Field guide** prioritizes the current section. Search for a term such as **calibration** and choose **Open page** when the entry links to a dashboard page.
+- **To change the theme**, select **Appearance** in the sidebar or tap the sun or moon on a phone. Choose System, Light or Dark, then Low, Standard or High contrast. Settings are saved in this browser.
+- **To find a topic**, choose **Help** or press **?**. The **Field guide** prioritizes the current section. Search for a term such as **calibration** and choose **Open page** when the entry links to a dashboard page.
 - **To dismiss help**, press **Escape** or use the guide’s close button.
 
 ## Change networks or recover access
@@ -94,7 +95,12 @@ The setup network is open, limited to one client, and has no internet forwarding
 | No CSI signal | A packet gap exceeded 1.2 seconds or the measured sample rate fell below 4 Hz. Check the router link before interpreting the room. |
 | Device offline | The browser has lost telemetry. It retries without generating substitute data. |
 
-The activity score runs from 0 to 100. It measures relative channel variation and has no distance or probability units. The sweeping radar displays the activity of **24 frequency bands**. Its dots and angles do not show where anyone is. The heatmap shows the same bands over the last minute, with older readings on the left. Press or hover over a cell to inspect the band, score and age. Dark gaps mean readings were unavailable. Drag the router and ESP32 symbols on the room diagram to record their placement in this browser.
+The activity score runs from 0 to 100 and measures relative channel variation. A single Wi-Fi link cannot tell you where a person is.
+
+- **Motion radar** shows 24 frequency bands. In light mode, band 01 starts at the top and the numbers increase clockwise. Higher scores extend farther from the center. Blue circles mark up to three distinct peaks.
+- **Activity heatmap** shows the same bands over the past minute. The newest samples appear on the right. In light mode, the radar rim and heatmap share a scale from pale teal for quiet readings to deep blue for strong activity. Stripes indicate missing samples. In dark mode, warmer colors indicate stronger activity and dark gaps indicate missing samples.
+- **Inspect a reading** by tapping or hovering over a radar sector or heatmap cell. With the chart focused, use the arrow keys to explore and Escape to clear. On the heatmap, up and down change the band and left and right move one second at a time.
+- **Room layout** lets you drag the router and ESP32 symbols to record their placement in this browser.
 
 The room name defaults to **Living room**. Select the pencil to rename it. Set sensitivity from 1 to 100 or change the recent-motion hold from 5 to 120 seconds in **Settings**. Defaults are 65 and 30 seconds. Raising sensitivity lowers the detection threshold. Try small adjustments after an empty-room calibration. Check for false alarms from doors, moving curtains or fans.
 

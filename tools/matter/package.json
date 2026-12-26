@@ -1,0 +1,16 @@
+{
+  "name": "phantomwave-matter",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "start": "node radar.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@matter/main": "0.18.2",
+    "@matter/nodejs": "0.18.2",
+    "@matter/types": "0.18.2"
+  }
+}

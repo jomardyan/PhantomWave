@@ -25,8 +25,8 @@ def capture(out):
         if os.name == "nt" and not Path(pw.chromium.executable_path).exists():
             opts["channel"] = "msedge"
         browser = pw.chromium.launch(headless=True, **opts)
-        page = browser.new_page(viewport={"width": 1392, "height": 1250},
-                                timezone_id="UTC", locale="en-GB")
+        page = browser.new_page(viewport={"width": 1392, "height": 758},
+                                timezone_id="UTC", locale="en-GB", color_scheme="light")
         page.set_default_timeout(7000)
         page.route("http://**/*", lambda route: route.abort())
         page.route("https://**/*", lambda route: route.abort())
@@ -47,7 +47,8 @@ def capture(out):
                 "x": 0, "y": start, "width": page.viewport_size["width"], "height": end - start,
             })
 
-        screen("dashboard.png", "#insights")
+        screen("dashboard.png", "#overview .monitor")
+        page.set_viewport_size({"width": 1392, "height": 1250})
         page.click("#help")
         expect(page.locator("#guide")).to_be_visible()
         page.mouse.move(0, 0)
@@ -59,11 +60,13 @@ def capture(out):
             page.mouse.move(0, 0)
             page.locator(".field").screenshot(path=out / f"{name}.png", animations="disabled")
 
-        page.set_viewport_size({"width": 390, "height": 844})
+        page.emulate_media(color_scheme="dark")
+        page.set_viewport_size({"width": 390, "height": 1030})
         page.locator('[data-view="radar"]').click()
         page.mouse.move(0, 0)
         screen("mobile-motion-dashboard.png", ".field", padding=14)
 
+        page.emulate_media(color_scheme="light")
         page.set_viewport_size({"width": 1392, "height": 1030})
         page.click('nav a[href="#lab"]')
         page.mouse.move(0, 0)

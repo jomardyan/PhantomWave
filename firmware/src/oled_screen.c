@@ -18,6 +18,7 @@ static const uint8_t font['t' + 1][5] = {
     ['J'] = {0x20,0x40,0x41,0x3f,1}, ['K'] = {0x7f,8,0x14,0x22,0x41},
     ['L'] = {0x7f,0x40,0x40,0x40}, ['M'] = {0x7f,2,0x0c,2,0x7f},
     ['N'] = {0x7f,4,8,0x10,0x7f}, ['O'] = {0x3e,0x41,0x41,0x41,0x3e},
+    ['P'] = {0x7f,9,9,9,6},
     ['R'] = {0x7f,9,0x19,0x29,0x46}, ['S'] = {0x26,0x49,0x49,0x49,0x32},
     ['T'] = {1,1,0x7f,1,1}, ['U'] = {0x3f,0x40,0x40,0x40,0x3f},
     ['W'] = {0x3f,0x40,0x38,0x40,0x3f}, ['Z'] = {0x61,0x51,0x49,0x45,0x43},
@@ -96,6 +97,18 @@ void oled_render(oled_frame_t *f, const oled_view_t *v,
         text(f, -1, 1, "WIFI...", 2, 2);
         text(f, -1, 21, "USTAW WIFI", 1, 1);
         text(f, -1, 32, "BOOT 4 S", 1, 1);
+        return;
+    }
+
+    if (!hotspot && v->homekit[0]) {
+        const char *message = v->homekit;
+        if (!strcmp(message, "Paired")) message = "SPAROWANO";
+        else if (!strcmp(message, "Starting")) message = "START...";
+        else if (!strcmp(message, "Identify")) message = "TO JA";
+        text(f, -1, 0, "APPLE HOME", 1, 1);
+        text(f, -1, 13, message, 1, 2);
+        bool code = message[0] >= '0' && message[0] <= '9';
+        text(f, -1, 33, code ? "KOD HOMEKIT" : "WIFI RADAR", 1, 1);
         return;
     }
 

@@ -1,5 +1,8 @@
 // Shared credential storage and the USB setup fallback. Never log the credentials.
 #include "provision.h"
+#ifdef RADAR_HOMEKIT
+#include "radar_homekit.h"
+#endif
 #include <stdio.h>
 #include <string.h>
 #include "driver/uart.h"
@@ -90,6 +93,13 @@ static void on_ip(void *arg, esp_event_base_t base, int32_t event_id, void *data
 
 static void command(char *line)
 {
+#ifdef RADAR_HOMEKIT
+    if (!strcmp(line, "RADAR_HOME_RESET CONFIRM")) {
+        puts(radar_homekit_reset_pairings() ? "RADAR_HOME_RESETTING" : "RADAR_HOME_NOT_PAIRED");
+        fflush(stdout);
+        return;
+    }
+#endif
     if (!strcmp(line, "RADAR_STATUS")) {
         report_status();
         return;

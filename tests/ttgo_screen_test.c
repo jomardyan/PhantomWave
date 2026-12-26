@@ -32,6 +32,41 @@ static void sample(ttgo_view_t *v)
     }
 }
 
+static void check_homekit(ttgo_view_t *v)
+{
+    static uint16_t normal[TTGO_HEIGHT][TTGO_WIDTH], code[TTGO_HEIGHT][TTGO_WIDTH];
+    v->page = TTGO_STATS;
+    render(v);
+    memcpy(normal, screen, sizeof(normal));
+    strcpy(v->homekit, "888-88-882");
+    render(v);
+    memcpy(code, screen, sizeof(code));
+    assert(memcmp(normal, code, sizeof(code)));
+    v->page = TTGO_HEAT;
+    render(v);
+    assert(!memcmp(code, screen, sizeof(code)));
+    strcpy(v->homekit, "Paired");
+    render(v);
+    assert(!memcmp(code[10], screen[10], sizeof(screen[10])));
+    assert(memcmp(code[73], screen[73], sizeof(screen[73])));
+    v->page = TTGO_STATS;
+    v->homekit[0] = 0;
+    render(v);
+    assert(!memcmp(normal, screen, sizeof(normal)));
+    // Never reveal a pending code on the setup network or while disconnected.
+    for (int i = 0; i < 2; ++i) {
+        v->page = TTGO_LIVE;
+        if (i == 0) v->setup = TTGO_AP;
+        else { v->setup = TTGO_STA; v->ip[0] = 0; }
+        v->homekit[0] = 0;
+        render(v);
+        memcpy(normal, screen, sizeof(normal));
+        strcpy(v->homekit, "222-22-223");
+        render(v);
+        assert(!memcmp(normal, screen, sizeof(normal)));
+    }
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1) {
@@ -89,6 +124,7 @@ int main(int argc, char **argv)
     v.reading = (detector_reading_t){0};
     render(&v);
     assert(!memcmp(no_data, screen[25], sizeof(no_data)));
+    check_homekit(&v);
     if (preview) assert(fclose(preview) == 0);
     puts("T-Display rendering tests passed");
     return 0;

@@ -1,6 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const paths = {
+  home:'M3 10 12 3l9 7v10H15v-7H9v7H3z',
   plus:'M12 5v14M5 12h14',
   leaf:'M4 17C0 7 11 6 20 3c0 11-2 18-13 16M3 22 15 10',
   power:'M12 2v10M6 5a9 9 0 1 0 12 0',
@@ -44,11 +45,35 @@ function icon(key,attr='') {
   return '<svg class="ico" '+attr+' viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[key]+'"/></svg>';
 }
 for (const el of document.querySelectorAll('[data-icon]')) el.outerHTML=icon(el.dataset.icon,el.id?'id="'+el.id+'"':'');
-for (const el of document.querySelectorAll('[data-symbol]')) el.innerHTML=icon(el.dataset.symbol,'x="-10" y="-10" width="20" height="20" color="#0b332a"');
+for (const el of document.querySelectorAll('[data-symbol]')) el.innerHTML=icon(el.dataset.symbol,'x="-10" y="-10" width="20" height="20" color="var(--on-accent)"');
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const inPortal=document.body.classList.contains('provisioning');
 const demo=!inPortal&&(location.protocol==='file:' || new URLSearchParams(location.search).get('demo')==='1');
-const green='#4deabe',blue='#6bbaff',purple='#b19cff',amber='#f8bc6a';
+// CSS references stay live in the DOM. Canvas needs the actual hex values.
+const green='var(--green)',blue='var(--cool)',purple='var(--purple)',amber='var(--amber)';
+const palette = new Map();
+function themeColor(name){
+  if (!palette.has(name)) {
+    const css = getComputedStyle(document.documentElement);
+    palette.set(name, css.getPropertyValue('--'+name).trim());
+  }
+  return palette.get(name);
+}
+let bandColors;
+window.addEventListener('radarappearance', () => {palette.clear();bandColors=null;});
+// Precompute the 101 colors once per palette instead of interpolating thousands
+// of cells on each sample. The hardware LED keeps its own thermal scale.
+function lightBands(){
+  if(!bandColors){
+    const stops=[0,25,50,75,100].map(n=>parseInt(themeColor('band'+n).slice(1),16));
+    bandColors=Array.from({length:101},(_,v)=>{
+      const i=Math.min(3,Math.floor(v/25)),f=v/25-i;
+      const rgb=[16,8,0].map(shift=>Math.round(((stops[i]>>shift)&255)*(1-f)+((stops[i+1]>>shift)&255)*f));
+      return 'rgb('+rgb.join(',')+')';
+    });
+  }
+  return bandColors;
+}
 const labels={
   recovered:['Signal restored','wifi',green],restored:['Baseline restored','refresh',blue],
   motion:['Motion detected','wave',green], idle:['Motion stopped','idle',blue],
@@ -77,6 +102,7 @@ function navigate(){
     if(a.hash==='#'+section)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   }
   window.scrollTo(0,0);
+  RadarHome.route();
   if(section==='settings'){if(!dirty)fillSettings(state.sensitivity,state.hold);info();}
   if(section==='events') renderEvents();
   if(!inPortal)RadarLab.route(section);
@@ -84,6 +110,7 @@ function navigate(){
   if(!inPortal)SensorView.route(section);
   RadarHelp.sync();
   if(!inPortal)renderInsights();
+  syncAnimation();
   drawCharts();
 }
 function selectGroup(id,key,value){
@@ -91,12 +118,14 @@ function selectGroup(id,key,value){
 }
 function changeView(name){
   view=name;
+  selectedBand=heatPointer=null;
+  $('bandReadout').hidden=true;
   for(const id of ['radar','heat','map'])$(id).hidden=name!==id;
   write('fieldTitle',{radar:'Motion radar',heat:'Activity heatmap',map:'Room layout'}[view]);
-  selectGroup('views','view',name);drawCharts();
+  selectGroup('views','view',name);syncAnimation();drawCharts();
 }
 $('views').onclick=e=>{const b=e.target.closest('button');if(b) changeView(b.dataset.view);};
-$('ranges').onclick=e=>{const b=e.target.closest('button');if(b){range=+b.dataset.range;selectGroup('ranges','range',range);drawCharts();}};
+$('ranges').onclick=e=>{const b=e.target.closest('button');if(b){range=+b.dataset.range;selectGroup('ranges','range',range);clearCursor();}};
 window.addEventListener('hashchange',navigate);
 function modal(title,html,button='Got it',action=null){
   write('modalTitle',title);$('content').innerHTML=html;write('confirm',button);$('cancel').hidden=!action;
@@ -211,10 +240,46 @@ function info(){
   const data=[['Board',state.board||'—'],['Address',demo?'Simulation':state.ip||'—'],['Connection',demo?'Demo mode':!lastPacket?'Offline':ws?.readyState===1?'WebSocket':'HTTP'],['Uptime',lastPacket?duration(state.uptime/1000):'—'],['Recent motion',!validSignal()?'Unknown':state.presence?'Yes':'No'],['Threshold',state.threshold+' / 100']];
   $('deviceData').replaceChildren();
   for(const [key,val] of data){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=key;dd.textContent=val;$('deviceData').append(dt,dd);}
+  renderAppleHome();
+}
+function renderAppleHome(){
+  const h=state.homekit;
+  $('appleHome').hidden=demo||!lastPacket||!h;
+  if($('appleHome').hidden)return;
+  write('homePairing',h.paired?'Paired':h.ready?'Ready to pair':'Starting');
+  $('homePairing').classList.toggle('online',h.paired);
+  const reporting=h.valid && h.alerts!==false;
+  for(const [id,value,on,off] of [
+    ['homeMotion',reporting?h.motion:null,'Detected','Clear'],
+    ['homeOccupancy',reporting?h.occupied:null,'Occupied','Clear'],
+    ['homeStrong',reporting?h.strong:null,'Detected','Clear'],
+    ['homeChange',reporting?h.changed:null,'Open','Closed'],
+    ['homeDisplay',h.display,'On','Off'],
+    ['homeFilter',h.filter,'On','Off']
+  ]){
+    write(id,value==null?'—':value?on:off);
+    $(id).classList.toggle('on',value===true);
+  }
+  $('homeSignal').hidden=h.valid;
+  write('homeSignal',state.state==='calibrating'?'Calibrating. Keep the room still.':'Waiting for usable signal samples.');
+  $('homeSetup').hidden=h.paired||!h.ready;
+  $('homeControls').hidden=!h.paired;
+  const sig=state.signatures;
+  $('homeMismatch').hidden=!sig?.mismatch;
+  for(let n=1;n<=3;n++){
+    const name=sig?.names?.[n-1], saved=sig?.counts?.[n-1];
+    const count=Number.isInteger(saved)&&saved>=0&&saved<=3?saved:0;
+    write('homeGesture'+n,count&&typeof name==='string'&&name.trim()?name:'Untrained');
+    write('homeCount'+n,count+' / 3');
+    $('homeCount'+n).classList.toggle('on',count===3&&!sig?.mismatch);
+  }
+  write('homeButton',state.board==='ESP32-C3'?'Tap BOOT to see the code.':'With USB on the left, hold the lower button for 2 seconds to see the code.');
+  RadarHome.update(h,state);
 }
 function validSignal(){return ['motion','idle','changed'].includes(state.state);}
 function renderState(){
   const s=state,k=s.state,online=!!lastPacket;
+  $('homeShortcut').hidden=$('homeJump').hidden=demo||!online||!s.homekit;
   const [name,ic,color]=labels[k];
   document.documentElement.style.setProperty('--accent',color);
   write('linkLabel',demo?'Demo mode':online?'Device online':name);
@@ -378,30 +443,146 @@ function glow(c,x,y,r,inner,outer=inner.slice(0,7)+'00'){
 }
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let lastFrame=0;
+let selectedBand=null;
+function radarRadius(w,h){return Math.max(1,Math.min(w*.425,h*.435,h/2-23));}
+function selectBand(i){
+  if(i===selectedBand)return;
+  selectedBand=i;
+  if(reduced.matches)drawRadar(0);
+}
+const dial=$('radar');
+dial.onpointermove=dial.onpointerdown=e=>{
+  const {left,top,width,height}=dial.getBoundingClientRect();
+  const x=e.clientX-left-width/2,y=e.clientY-top-height*.498,d=Math.hypot(x,y);
+  if(d<10||d>radarRadius(width,height)+12)return selectBand(null);
+  // Light spokes are centered on the band angle. Dark sectors start there.
+  const band=Math.atan2(x,-y)*24/tau+24;
+  selectBand((document.documentElement.dataset.theme==='light'?Math.round(band):Math.floor(band))%24);
+};
+dial.onpointerleave=e=>{if(e.pointerType!=='touch')selectBand(null);};
+dial.onblur=dial.onpointercancel=()=>selectBand(null);
+dial.onkeydown=e=>{
+  if(e.key==='Escape')return selectBand(null);
+  const forward=e.key==='ArrowRight'||e.key==='ArrowDown';
+  if(!forward&&e.key!=='ArrowLeft'&&e.key!=='ArrowUp')return;
+  e.preventDefault();
+  selectBand(forward?((selectedBand??-1)+1)%24:((selectedBand??0)+23)%24);
+};
+function radarSweep(c,t,r,ink,tint){
+  c.save();c.rotate(t*.98-.81);
+  const sweep=c.createConicGradient(-1.38,0,0);
+  sweep.addColorStop(0,tint(0));sweep.addColorStop(.145,tint(.09));sweep.addColorStop(.2196,tint(.42));sweep.addColorStop(.22,tint(0));sweep.addColorStop(1,tint(0));
+  circle(c,0,0,r,sweep);
+  c.shadowColor=tint(.32);c.shadowBlur=6;
+  line(c,0,0,r,0,ink,1.8);c.restore();
+}
+// Show up to three distinct peaks, counting adjacent bands across the 24/1 seam.
+function radarPeaks(){
+  const chosen=[];
+  for(const i of state.bins.map((_,i)=>i).sort((a,b)=>state.bins[b]-state.bins[a])){
+    if(chosen.length>=3||state.bins[i]<32)break;
+    if(chosen.every(n=>Math.min(Math.abs(i-n),24-Math.abs(i-n))>=4))chosen.push(i);
+  }
+  return chosen;
+}
+function lightRadar(c,r,t,available,ink,tint){
+  const paper=themeColor('panel'),label=themeColor('muted'),peak=themeColor('cool');
+  const scale=lightBands(),step=tau/24,outer=r*.72,inner=r*.16;
+  const points=[];
+  circle(c,0,0,r,paper,tint(.32));
+  for(let i=4;i>=1;i--){
+    const radius=inner+(outer-inner)*i/4;
+    circle(c,0,0,radius,tint(.017),tint(i===4 ? .31 : .21));
+  }
+  c.font='600 '+(r<140?11:12)+'px DM,sans-serif';
+  c.textAlign='center';c.textBaseline='middle';
+  // Band 01 is at the top. Each spoke encodes signal strength, never position.
+  for(let i=0;i<24;i++){
+    const a=i*step-Math.PI/2,cs=Math.cos(a),sn=Math.sin(a);
+    const v=available?clamp(Math.round(state.bins[i]),0,100):0;
+    const major=i%3===0;
+    line(c,0,0,outer*cs,outer*sn,tint(major ? .21 : .105));
+    for(let j=-1;j<=1;j++){
+      const b=a+j*step/3,x=Math.cos(b),y=Math.sin(b),end=r+(j?5:major?11:8);
+      line(c,(r+2)*x,(r+2)*y,end*x,end*y,tint(j ? .3 : major ? .8 : .52),!j&&major?1.6:1);
+    }
+    if(major){
+      c.fillStyle=label;
+      c.fillText(String(i+1).padStart(2,'0'),r*.827*cs,r*.827*sn);
+    }
+    c.beginPath();c.arc(0,0,r*.947,a-step*.45,a+step*.45);
+    c.lineWidth=r*.045;c.strokeStyle=scale[v];c.stroke();
+    const dist=inner+(outer-inner)*v/100;
+    points.push([cs*dist,sn*dist]);
+  }
+  if(available){
+    radarSweep(c,t,outer,ink,a=>tint(a*.6));
+    c.beginPath();
+    for(const [x,y] of points)c.lineTo(x,y);
+    c.closePath();
+    const fill=c.createRadialGradient(0,0,inner,0,0,outer);
+    fill.addColorStop(0,tint(.06));fill.addColorStop(1,tint(.29));
+    c.fillStyle=fill;c.fill();
+    c.save();c.lineJoin='round';c.lineWidth=2;c.strokeStyle=ink;c.stroke();c.restore();
+    for(const [x,y] of points)circle(c,x,y,2.4,ink,paper,1);
+    for(const i of radarPeaks()){
+      const [x,y]=points[i];
+      circle(c,x,y,7+Math.sin(t*2+i),peak+'1a',peak+'a6',1.25);
+      circle(c,x,y,4.2,peak,paper,1.6);
+    }
+  }
+  circle(c,0,0,9,paper,tint(.42));
+  circle(c,0,0,5,ink);
+}
 function drawRadar(now){
   if(view!=='radar'||section!=='overview'||document.hidden)return;
   const frame=context('radar');if(!frame)return;
-  const [c,w,h]=frame,r=Math.min(w*.425,h*.435),x=w/2,y=h*.498,t=reduced.matches?0:now/1000;
+  const [c,w,h]=frame,r=radarRadius(w,h),x=w/2,y=h*.498,t=reduced.matches?0:now/1000;
   const available=!!lastPacket&&state.state!=='no_signal';
   const power=available?state.activity/100:0;
   c.translate(x,y);
   c.globalAlpha=available?1:.42;
-  glow(c,0,0,r*1.4,'#14dda926');
-  circle(c,0,0,r,'#08221f55','#50bda853');
+  const ink=themeColor('green'),contrast=document.documentElement.dataset.contrast;
+  const bold=contrast==='high',muted=contrast==='low';
+  const rgb=[1,3,5].map(i=>parseInt(ink.slice(i,i+2),16)).join(',');
+  const tint=alpha=>'rgba('+rgb+','+Math.min(1,alpha*(bold ? 1.5 : muted ? .82 : 1))+')';
+  const light=document.documentElement.dataset.theme==='light';
+  if(light)lightRadar(c,r,t,available,ink,tint);
+  else darkRadar(c,r,t,available,ink,tint,power);
+  const inspect=selectedBand!==null&&available&&validSignal();
+  const readout=$('bandReadout');
+  readout.toggleAttribute('hidden',!inspect);
+  if(inspect){
+    const a=(selectedBand+(light?0:.5))*tau/24-Math.PI/2;
+    readout.classList.toggle('right',Math.cos(a)<0);
+    c.beginPath();c.arc(0,0,r+2,a-tau/48,a+tau/48);
+    c.arc(0,0,10,a+tau/48,a-tau/48,true);c.closePath();
+    c.fillStyle=themeColor('cool')+'20';c.fill();
+    c.lineWidth=1.5;c.strokeStyle=themeColor('cool');c.stroke();
+    write('bandNumber','Band '+(selectedBand+1));
+    write('bandValue',state.bins[selectedBand]+'/100');
+  }
+  if(available&&state.state==='calibrating'){
+    c.beginPath();c.arc(0,0,r,-Math.PI/2,tau*state.progress/100-Math.PI/2);c.strokeStyle=themeColor('purple');c.lineWidth=3;c.stroke();
+  }
+}
+function darkRadar(c,r,t,available,ink,tint,power){
+  glow(c,0,0,r*1.4,ink+'0f');
+  circle(c,0,0,r,ink+'05',tint(.32));
   // Concentric rings, radial guides and a fine graticule.
   for(let i=0;i<24;i++){
     const a=i/24*tau,cos=Math.cos(a),sin=Math.sin(a);
     c.setLineDash(i%6===0?[]:[2,5]);
-    line(c,0,0,(r+5)*cos,(r+5)*sin,i%6===0?'#64d6c253':'#54c1b32b');
+    line(c,0,0,(r+5)*cos,(r+5)*sin,i%6===0?tint(.31):tint(.14));
   }
   c.setLineDash([]);
   for(let i=1;i<=4;i++){
-    circle(c,0,0,r*i/4,null,i===4?'#5eecd069':'#61d5bf54',1);
-    c.setLineDash([1.2,5]);circle(c,0,0,r*(i-.5)/4,null,'#58d4c136');c.setLineDash([]);
+    circle(c,0,0,r*i/4,null,i===4?tint(.56):tint(.31),1);
+    c.setLineDash([1.2,5]);circle(c,0,0,r*(i-.5)/4,null,tint(.17));c.setLineDash([]);
   }
   for(let i=0;i<180;i++){
     const a=i*tau/180,cs=Math.cos(a),sn=Math.sin(a),l=i%15===0?9:i%5===0?6:3;
-    line(c,(r+3)*cs,(r+3)*sn,(r+3+l)*cs,(r+3+l)*sn,i%15===0?'#7ce4cba3':'#59c7b360',i%15===0?1.5:1);
+    line(c,(r+3)*cs,(r+3)*sn,(r+3+l)*cs,(r+3+l)*sn,i%15===0?tint(.8):tint(.34),i%15===0?1.5:1);
   }
   // Twenty-four sectors correspond to frequency bands, never room coordinates.
   if(available){
@@ -409,42 +590,40 @@ function drawRadar(now){
       const v=state.bins[i]/100,a=i*tau/24-Math.PI/2;
       if(v<.03)continue;
       c.beginPath();c.arc(0,0,r-4,a+.028,a+tau/24-.028);
-      c.lineWidth=1+v*1.9;c.strokeStyle='rgba(84,248,195,'+(.08+.68*v)+')';c.stroke();
+      c.lineWidth=1+v*1.9;c.strokeStyle=tint(.1+.8*v);c.stroke();
       const p=a+tau/48,dist=r*(.25+.51*rand(i*3+9)),xx=dist*Math.cos(p),yy=dist*Math.sin(p);
-      if(v>.28)glow(c,xx,yy,r*.225,'rgba(47,250,184,'+(.22*v)+')','rgba(39,233,181,0)');
+      if(v>.28)glow(c,xx,yy,r*.225,tint(.23*v),tint(0));
       for(let j=0;j<5+Math.round(v*40);j++){
         const seed=i*150+j,angle=a+rand(seed+4)*tau/24;
         const rad=clamp(dist+(rand(seed+6)+rand(seed+8)-1)*r*.3,12,r*.94);
         const intensity=(.16+.78*rand(seed+113))*(.4+.6*v)*(.85+.15*Math.sin(t*3+seed));
-        circle(c,Math.cos(angle)*rad,Math.sin(angle)*rad,.45+1.05*rand(seed+12),'rgba(91,255,194,'+intensity+')');
+        circle(c,Math.cos(angle)*rad,Math.sin(angle)*rad,.45+1.05*rand(seed+12),tint(intensity));
       }
     }
-    const a=t*.98-.81;
-    c.save();c.rotate(a);
-    const sweep=c.createConicGradient(-1.38,0,0);
-    sweep.addColorStop(0,'#1cf9b400');sweep.addColorStop(.145,'#22edac22');sweep.addColorStop(.2196,'#43ffc383');sweep.addColorStop(.22,'#43ffc300');sweep.addColorStop(1,'#43ffc300');
-    circle(c,0,0,r,sweep);
-    c.shadowColor='#36ffc6';c.shadowBlur=9;
-    line(c,0,0,r,0,'#80ffdb',1.8);c.restore();
+    radarSweep(c,t,r,ink,tint);
     // Highlight the strongest separated bands when the signal is disturbed.
-    const chosen=[];
-    for(const i of state.bins.map((_,i)=>i).sort((a,b)=>state.bins[b]-state.bins[a])){
-      if(chosen.length>=3||state.bins[i]<32)break;
-      if(chosen.some(n=>Math.min(Math.abs(i-n),24-Math.abs(i-n))<4))continue;
-      chosen.push(i);
+    for(const i of radarPeaks()){
       const p=(i+.5)*tau/24-Math.PI/2,dist=r*(.25+.51*rand(i*3+9)),xx=dist*Math.cos(p),yy=dist*Math.sin(p);
-      glow(c,xx,yy,20,'#39fbbf88');circle(c,xx,yy,8+2*Math.sin(t*2+i),null,'#6effcf99');
-      circle(c,xx,yy,3.8,'#93ffda');
-    }
-    if(state.state==='calibrating'){
-      c.beginPath();c.arc(0,0,r,-Math.PI/2,tau*state.progress/100-Math.PI/2);c.strokeStyle=purple;c.lineWidth=3;c.stroke();
+      glow(c,xx,yy,20,ink+'58');circle(c,xx,yy,8+2*Math.sin(t*2+i),null,tint(.7));
+      circle(c,xx,yy,3.8,ink,themeColor('panel'));
     }
   }
-  glow(c,0,0,33+power*7,'#3ffac58c');
-  circle(c,0,0,14+Math.sin(t*3)*1.5,'#4deabe21','#85fcdc80');
-  circle(c,0,0,6,'#88ffda','#d2fff3',1.5);
+  glow(c,0,0,33+power*7,ink+'55');
+  circle(c,0,0,14+Math.sin(t*3)*1.5,ink+'21',tint(.52));
+  circle(c,0,0,6,ink,themeColor('panel'),1.5);
 }
-function animate(now){if(now-lastFrame>=(reduced.matches?240:32)){drawRadar(now);lastFrame=now;}requestAnimationFrame(animate);}
+let frameId;
+function animate(now){
+  if(now-lastFrame>=32){drawRadar(now);lastFrame=now;}
+  frameId=requestAnimationFrame(animate);
+}
+function syncAnimation(){
+  cancelAnimationFrame(frameId);
+  if(!reduced.matches && section==='overview' && view==='radar' && !document.hidden)
+    frameId=requestAnimationFrame(animate);
+}
+reduced.addEventListener('change',()=>{syncAnimation();drawCharts();});
+document.addEventListener('visibilitychange',syncAnimation);
 function plot(id,key,color,seconds,full=false){
   const frame=context(id);if(!frame)return;
   const [c,w,h]=frame,now=Date.now(),start=now-seconds*1000;
@@ -459,10 +638,15 @@ function plot(id,key,color,seconds,full=false){
     min=lo-pad;max=hi+pad;
   }
   const y=v=>bottom-(v-min)/(max-min)*(bottom-top);
-  c.font='500 11px DM, sans-serif';c.fillStyle='#8496a7';
+  c.font='550 12px DM, sans-serif';c.fillStyle=themeColor('muted');
   if(full){
+    let sum=0,peak=0;
+    for(const s of samples){sum+=s.a;peak=Math.max(peak,s.a);}
+    write('chartAvg',samples.length?Math.round(sum/samples.length):'—');
+    write('chartPeak',samples.length?peak:'—');
+    if(!samples.length)$('tooltip').hidden=true;
     c.textAlign='right';c.textBaseline='middle';
-    for(let i=0;i<=100;i+=25){const yy=y(i);line(c,l,yy,r,yy,'#273540');c.fillText(String(i),l-9,yy);}
+    for(let i=0;i<=100;i+=25){const yy=y(i);line(c,l,yy,r,yy,themeColor('line'));c.fillText(String(i),l-9,yy);}
     const count=w<410?4:6;
     for(let i=0;i<=count;i++){
       const s=(count-i)*seconds/count;
@@ -470,14 +654,14 @@ function plot(id,key,color,seconds,full=false){
       const text=!s?'Now':s>=60&&s%60===0?'-'+s/60+'m':s>60?'-'+Math.floor(s/60)+'m '+s%60+'s':'-'+s+'s';
       c.fillText(text,l+(r-l)*i/count,h-6);
     }
-    c.setLineDash([5,5]);line(c,l,y(state.threshold),r,y(state.threshold),'#ebb05bbd',1.15);c.setLineDash([]);
+    c.setLineDash([5,5]);line(c,l,y(state.threshold),r,y(state.threshold),themeColor('amber'),1.4);c.setLineDash([]);
   }
   if(!samples.length){
-    if(full){c.fillStyle='#91a5b4';c.textAlign='center';c.fillText(state.state==='calibrating'?'Learning baseline…':'Waiting for samples…',(r+l)/2,y(60));}
+    if(full){c.fillStyle=themeColor('muted');c.textAlign='center';c.fillText(state.state==='calibrating'?'Learning baseline…':'Waiting for samples…',(r+l)/2,y(60));}
     return;
   }
   const grad=c.createLinearGradient(0,top,0,bottom);
-  grad.addColorStop(0,color+'59');grad.addColorStop(1,color+'04');
+  grad.addColorStop(0,color+'42');grad.addColorStop(1,color+'04');
   // Plot genuine gaps rather than drawing a continuous line across an outage.
   let path,first,prev;
   function paint(){
@@ -492,11 +676,12 @@ function plot(id,key,color,seconds,full=false){
   }
   paint();
   if(!full)return;
-  if(now-prev.t<1600){glow(c,x(prev.t),y(prev[key]),10,color+'ab');circle(c,x(prev.t),y(prev[key]),3.5,color,'#b4ffe7',1.2);}
-  if(cursor!==null){
-    const pt=samples.reduce((a,s)=>Math.abs(x(s.t)-cursor)<Math.abs(x(a.t)-cursor)?s:a);
-    const xx=x(pt.t),yy=y(pt[key]);line(c,xx,top,xx,bottom,'#a5bac066');circle(c,xx,yy,4,color,'#11212b',1.5);
-    const tip=$('tooltip');tip.hidden=false;tip.textContent=clock(pt.t)+'  ·  '+pt[key]+' / 100';
+  if(now-prev.t<1600){glow(c,x(prev.t),y(prev[key]),10,color+'ab');circle(c,x(prev.t),y(prev[key]),3.5,color,themeColor('panel'),1.2);}
+  if(cursor!==null||selectedTime!==null){
+    const target=selectedTime===null?cursor:x(selectedTime);
+    const pt=samples.reduce((a,s)=>Math.abs(x(s.t)-target)<Math.abs(x(a.t)-target)?s:a);
+    const xx=x(pt.t),yy=y(pt[key]);line(c,xx,top,xx,bottom,themeColor('muted')+'aa');circle(c,xx,yy,4,color,themeColor('panel'),1.5);
+    const tip=$('tooltip');tip.hidden=false;write('tooltip',clock(pt.t)+'  ·  '+pt[key]+' / 100');
     tip.style.left=clamp(xx-60,0,w-130)+'px';tip.style.top=Math.max(0,yy-39)+'px';
   }
 }
@@ -506,42 +691,82 @@ function inspectHeat(e){
   heatPointer={x:clamp((e.clientX-box.left)/box.width,0,1),band:clamp(Math.floor(24*(e.clientY-box.top)/box.height),0,23)};
   drawHeat();
 }
+function clearHeat(){heatPointer=null;drawHeat();}
 $('waterfall').onpointermove=$('waterfall').onpointerdown=inspectHeat;
-$('waterfall').onpointerleave=()=>{heatPointer=null;drawHeat();};
+$('waterfall').onpointerleave=e=>{if(e.pointerType!=='touch')clearHeat();};
+$('waterfall').onblur=$('waterfall').onpointercancel=clearHeat;
+$('waterfall').onkeydown=e=>{
+  if(e.key==='Escape')return clearHeat();
+  const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(!delta)return;
+  e.preventDefault();
+  const {x,band}=heatPointer||{x:1,band:0};
+  heatPointer={x:clamp(x+delta[0]/60,0,1),band:clamp(band+delta[1],0,23)};
+  drawHeat();
+};
 function drawHeat(){
   const frame=context('waterfall');if(!frame)return;
-  const [c,w,h]=frame,t=Date.now()-60000;
-  const rows=historyData.filter(s=>s.t>=t);
-  c.fillStyle='#0c191f';c.fillRect(0,0,w,h);
+  const [c,w,h]=frame,now=Date.now(),t=now-60000;
+  const light=document.documentElement.dataset.theme==='light';
+  const colors=light?lightBands():null;
+  const rows=historyData.filter(s=>s.t>=t-650);
+  if(!light){c.fillStyle=themeColor('soft');c.fillRect(0,0,w,h);}
+  // Snap cell edges to device pixels. Empty intervals expose the striped
+  // background, so a dropped sample can't be mistaken for a quiet room.
+  const d=c.getTransform().a,snap=p=>Math.round(p*d)/d;
+  const edges=Array.from({length:25},(_,i)=>snap(i*h/24));
   let reading='24 CSI bands · 60 s';
   for(let n=0;n<rows.length;n++){
     const s=rows[n];if(!s.b)continue;
-    const x=(s.t-t)*w/60000;
-    const width=Math.min(650,(rows[n+1]?.t??Date.now())-s.t)*w/60000;
+    const x=snap((s.t-t)*w/60000);
+    const end=snap((Math.min(s.t+650,rows[n+1]?.t??now)-t)*w/60000);
+    if(end<0||x>w)continue;
     for(let i=0;i<24;i++){
-      const v=s.b[i];
-      c.fillStyle=heatColor(v,.32+.68*v/100);
-      c.fillRect(x,i*h/24,Math.max(1,width+.5),Math.max(1,h/24-1));
+      const v=clamp(Math.round(s.b[i]),0,100);
+      c.fillStyle=light?colors[v]:heatColor(v,.32+.68*v/100);
+      c.fillRect(x,edges[i],Math.max(1/d,end-x),edges[i+1]-edges[i]-1/d);
     }
-    if(heatPointer&&x<=heatPointer.x*w&&heatPointer.x*w<=x+width+.5){
+    if(heatPointer&&x<=heatPointer.x*w&&heatPointer.x*w<=end+.5/d){
       reading='Band '+(heatPointer.band+1)+' · '+s.b[heatPointer.band]+'/100 · −'+Math.round((1-heatPointer.x)*60)+'s';
     }
   }
   if(heatPointer){
-    const x=heatPointer.x*w,y=heatPointer.band*h/24;
-    c.strokeStyle='#fff9';c.lineWidth=1;c.strokeRect(0,y,w,h/24);
-    c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke();
+    const x=heatPointer.x*w,y=edges[heatPointer.band],height=edges[heatPointer.band+1]-y;
+    for(const width of [3,1.25]){
+      c.strokeStyle=themeColor(width===3?'panel':'text');c.lineWidth=width;
+      c.strokeRect(0,y,w,height);
+      line(c,x,0,x,h,c.strokeStyle,width);
+    }
     if(reading.startsWith('24 CSI'))reading='No sample';
   }
   write('heatReadout',reading);
 }
 function drawCharts(){
   if(section!=='overview'||document.hidden)return;
-  plot('trace','a',green,range,true);plot('sigChart','r',blue,24);plot('rateChart','p',purple,24);
+  plot('trace','a',themeColor('green'),range,true);
+  plot('sigChart','r',themeColor('cool'),24);
+  plot('rateChart','p',themeColor('purple'),24);
   if(view==='heat')drawHeat();
+  else if(reduced.matches)drawRadar(0);
 }
-$('trace').onpointermove=e=>{cursor=e.clientX-$('trace').getBoundingClientRect().left;drawCharts();};
-$('trace').onpointerleave=()=>{cursor=null;$('tooltip').hidden=true;drawCharts();};
+let selectedTime=null;
+function clearCursor(){cursor=selectedTime=null;$('tooltip').hidden=true;drawCharts();}
+$('trace').onpointermove=e=>{selectedTime=null;cursor=e.clientX-$('trace').getBoundingClientRect().left;drawCharts();};
+$('trace').onpointerleave=()=>{if(selectedTime===null)clearCursor();};
+$('trace').onblur=clearCursor;
+$('trace').onkeydown=e=>{
+  if(e.key==='Escape')return clearCursor();
+  if(!['Home','End','ArrowLeft','ArrowRight'].includes(e.key))return;
+  e.preventDefault();
+  const start=Date.now()-range*1000;
+  const samples=historyData.filter(s=>s.t>=start&&s.a!==null);
+  if(!samples.length)return;
+  const last=samples.length-1;
+  const index=selectedTime===null?last:samples.findIndex(s=>s.t>=selectedTime);
+  const next=e.key==='Home'?0:e.key==='End'?last:index+(e.key==='ArrowRight'?1:-1);
+  selectedTime=samples[clamp(next,0,last)].t;
+  drawCharts();
+};
 window.addEventListener('resize',drawCharts);
 document.addEventListener('visibilitychange',drawCharts);
 async function request(path,options={}){
@@ -681,5 +906,5 @@ else{
   room=read('room','Living room');write('room',room);place();renderState();info();
   showHotspot(false);
   if(demo){write('hotspot','View setup guide');startDemo();}else connectLive();
-  requestAnimationFrame(animate);
+  syncAnimation();
 }

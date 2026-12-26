@@ -45,6 +45,9 @@ esp_err_t radar_signature(const char *action, int slot, const char *name);
 esp_err_t radar_stealth(int level);
 esp_err_t radar_save_settings(uint8_t sensitivity, uint8_t hold);
 void radar_calibrate(void);
+#ifdef RADAR_HOMEKIT
+bool radar_try_calibrate(void);
+#endif
 void radar_http_start(void);
 void radar_network_up(const wifi_ap_record_t *ap, const esp_netif_ip_info_t *ip);
 void radar_network_down(void);

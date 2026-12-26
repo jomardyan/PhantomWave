@@ -1,24 +1,3 @@
-/* Eight navigation items. Keep every page reachable on narrow displays. */
-@media(min-width:1291px){
- .top{grid-template-columns:auto 1fr auto;gap:22px}
- nav{justify-content:center;gap:21px}
-}
-@media(min-width:941px) and (max-width:1075px){
- nav{gap:12px}nav a{font-size:13px}
-}
-@media(min-width:831px) and (max-width:940px){
- nav{gap:9px}nav a{font-size:12px}.brand{gap:5px}.head-end #help span{display:none}
-}
-@media(min-width:711px) and (max-width:830px){
- nav a .ico{display:none}
-}
-@media(max-width:425px){
- nav{display:grid;grid-template-columns:repeat(4,1fr);gap:0}
- nav a{height:42px;font-size:12px;flex-direction:row;gap:5px;letter-spacing:-.02em}
- nav a .ico{width:14px}nav a[aria-current]:after{inset:auto 10% 1px}
- .top{grid-template-rows:55px 85px}
-}
-@media(max-width:360px){nav a{font-size:11px;gap:3px}}
 #sensorStatus{display:flex;align-items:center;color:var(--pale)}
 #sensorStatus:before{content:'';width:7px;height:7px;border-radius:50%;background:var(--status)}
 #sensors{--pad:22px;font-variant-numeric:tabular-nums}
@@ -32,7 +11,7 @@
 #sensorDemo .ico{width:16px}
 #sensorUsePin{height:36px;font-size:13px;color:var(--green)}
 #sensorCatalog{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:22px}
-#sensorCatalog button,#sensorList button{padding:15px;gap:13px;text-align:left;justify-content:flex-start;background:#0d151c;border:1px solid var(--line);border-radius:11px}
+#sensorCatalog button,#sensorList button{padding:15px;gap:13px;text-align:left;justify-content:flex-start;background:var(--soft);border:1px solid var(--line);border-radius:11px}
 #sensorCatalog .ico:first-child{color:var(--green);height:22px;width:22px}
 #sensorCatalog .ico:last-child{margin-left:auto;color:var(--muted)}
 #sensors small{display:block;font-weight:500;margin-top:3px}
@@ -43,7 +22,7 @@
  .sensorRail:has(button:nth-child(5)) #sensorList{flex:1}
 }
 #sensorList button{min-width:0;width:100%;padding:17px 13px;gap:10px;min-height:77px}
-#sensorList button[aria-pressed=true]{border-color:#367968;background:#112a2a}
+#sensorList button[aria-pressed=true]{border-color:color-mix(in srgb,var(--green) 65%,var(--line));background:color-mix(in srgb,var(--green) 8%,var(--panel))}
 #sensorList strong{text-align:right;font-size:16px;letter-spacing:-.025em;white-space:nowrap;margin-left:auto}
 #sensorList button:not([data-state=ok]) strong{color:var(--amber);font-size:12px;white-space:normal;max-width:76px}
 #sensorList button[data-state=disabled] strong{color:var(--muted)}
@@ -56,18 +35,18 @@
 #sensorEdit{height:32px;width:auto;gap:6px;padding:0 6px;font-size:13px;color:var(--green)}
 #sensorEdit .ico{width:15px}
 #sensorMetrics{display:flex;gap:8px;max-width:100%;flex:1}
-#sensorMetrics button{min-width:0;text-align:left;flex:1;align-items:flex-start;flex-direction:column;gap:3px;border-radius:10px;background:#0d151c;border:1px solid var(--line);padding:11px 15px}
+#sensorMetrics button{min-width:0;text-align:left;flex:1;align-items:flex-start;flex-direction:column;gap:3px;border-radius:10px;background:var(--soft);border:1px solid var(--line);padding:11px 15px}
 #sensorMetrics button:only-child{padding:5px 0;border:none;background:none;cursor:default}
 #sensorMetrics span{color:var(--pale);font-size:13px}
 #sensorMetrics strong{font-weight:640;font-size:clamp(21px,2.1vw,30px);letter-spacing:-.04em}
-#sensorMetrics [aria-pressed=true]{border-color:color-mix(in srgb,var(--ink) 48%,transparent);background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
+#sensorMetrics [aria-pressed=true]{border-color:color-mix(in srgb,var(--ink) 52%,var(--line));background:color-mix(in srgb,var(--ink) 7%,var(--panel));color:var(--ink)}
 #sensorMetrics [aria-pressed=true] span{color:inherit}
 #sensorSwitch:before{content:'';width:13px;height:13px;border-radius:50%;border:2px solid currentColor}
-#sensorSwitch[aria-checked=true]{color:var(--green);border-color:#367968}
+#sensorSwitch[aria-checked=true]{color:var(--green);border-color:color-mix(in srgb,var(--green) 65%,var(--line))}
 #sensorSwitch[aria-checked=true]:before{background:var(--green)}
 #sensorNotice,#sensorError{color:var(--amber);margin-top:12px;font-size:13px}
 .sensorPlot{position:relative;height:clamp(195px,16vw,255px);margin:18px 0 12px}
-#sensorPoint,#sensorNoData{position:absolute;pointer-events:none;background:#14232e;border:1px solid #354454;border-radius:7px;font-size:12px;padding:6px 10px}
+#sensorPoint,#sensorNoData{position:absolute;pointer-events:none;background:var(--raised);border:1px solid var(--line);box-shadow:var(--shadow);color:var(--text);border-radius:7px;font-size:12px;padding:6px 10px}
 #sensorNoData{top:50%;left:50%;transform:translate(-50%,-50%);white-space:nowrap;color:var(--muted)}
 #sensorChart{cursor:crosshair;touch-action:pan-y}
 .sensorStats{color:var(--pale);font-size:13px;min-height:36px}
@@ -75,25 +54,25 @@
 .sensorData .btn{font-size:13px;height:38px;padding:0 13px}
 #sensorBoard{margin-top:18px}
 #sensorPins{display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));gap:8px;margin:17px 0 12px}
-#sensorPins button{display:block;background:#0c141c;color:var(--pale);padding:7px 0;border:1px solid var(--line);border-radius:8px}
-#sensorPins .assigned{background:#112e2a;border-color:#235247;color:var(--green)}
+#sensorPins button{display:block;background:var(--soft);color:var(--pale);padding:7px 0;border:1px solid var(--line);border-radius:8px}
+#sensorPins .assigned{background:color-mix(in srgb,var(--green) 9%,var(--panel));border-color:color-mix(in srgb,var(--green) 36%,var(--line));color:var(--green)}
 #sensorPins small{font-size:10px;letter-spacing:.02em;margin-top:1px}
 #sensorPins .assigned small{color:inherit}
 #sensorPins [aria-pressed=true]{border-color:var(--green)}
 #sensorCatalog button:hover,#sensorList button:hover,#sensorMetrics button:not(:only-child):hover,#sensorPins button:hover{border-color:var(--pale)}
 #sensorEditor{width:min(490px,95%);max-height:92dvh;overscroll-behavior:contain}
 #sensorEditor label{display:block;color:var(--pale);font-size:13px;margin-top:15px;min-width:0}
-#sensorEditor select,#sensorEditor input:not([type=checkbox]){width:100%;display:block;border-radius:8px;margin-top:6px;border:1px solid #344556;padding:0 10px;height:41px;font-size:14px;background:#0b141b;color:#eff5f8}
+#sensorEditor select,#sensorEditor input:not([type=checkbox]){width:100%;display:block;border-radius:8px;margin-top:6px;border:1px solid var(--line);padding:0 10px;height:41px;font-size:14px;background:var(--soft);color:var(--text)}
 .sensorFields{display:grid;grid-template-columns:1fr 1fr;column-gap:13px}
 .sensorChecks,#sensorEditor .sensorChecks label{display:flex;align-items:center;gap:8px;cursor:pointer}
 .sensorChecks input{width:17px;height:17px;margin:0;accent-color:var(--green)}
 .sensorChecks{gap:24px}
-.sensorWiring{margin-top:16px;padding:14px;background:#0c161e;border-radius:10px;font-size:13px;color:var(--pale)}
+.sensorWiring{margin-top:16px;padding:14px;background:var(--soft);border-radius:10px;font-size:13px;color:var(--pale)}
 .sensorWiring strong{color:var(--green)}
 .sensorWiring p{margin-top:7px}
 #sensorError:empty{display:none}
 #sensorEditor .actions{margin-top:19px}
-#sensorRemove{margin-right:auto;color:#ffad98}
+#sensorRemove{margin-right:auto;color:var(--red)}
 @media(max-width:1050px){
  #sensors{--pad:16px}
  #sensorDashboard{gap:13px;grid-template-columns:minmax(270px,1fr) minmax(0,1.8fr)}

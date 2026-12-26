@@ -42,6 +42,14 @@ with sync_playwright() as pw:
             assert page.inner_text("#heatReadout").startswith("Band ")
             page.locator("#room").hover()
     page.locator('[data-range="300"]').click()
+    assert 0 < int(page.inner_text("#chartAvg")) <= int(page.inner_text("#chartPeak")) <= 100
+    page.locator("#trace").press("Home")
+    first = page.inner_text("#tooltip")
+    assert "/ 100" in first
+    page.locator("#trace").press("End")
+    assert first != page.inner_text("#tooltip")
+    page.locator("#trace").press("Escape")
+    assert page.locator("#tooltip").is_hidden()
     page.locator("#editRoom").click()
     page.fill("#roomName", "Office <test>")
     page.click("#confirm")

@@ -4,7 +4,6 @@
 window.RadarSpatial = (() => {
   const el=id=>document.getElementById('sp-'+id);
   const text=(id,value)=>{const node=el(id);if(node.textContent!==String(value))node.textContent=value;};
-  const green='#4deabe',sky='#65bdff',amber='#f8bc6a';
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   const sum=a=>a.reduce((s,n)=>s+n,0);
   const mean=a=>sum(a)/a.length;
@@ -180,22 +179,26 @@ window.RadarSpatial = (() => {
 
   // Draw data only from the current link. Coordinates are normalized to the
   // visible canvas rather than the viewport, including narrow phone screens.
-  function plot(id,{yMax=100,yMin=0,xMax=1,xMin=0,ticks=[],palette=green,labels,shade,empty,series=[]}){
+  function plot(id,{yMax=100,yMin=0,xMax=1,xMin=0,ticks=[],palette=themeColor('green'),labels,shade,empty,series=[]}){
     const c=el(id),d=Math.min(window.devicePixelRatio||1,2),box=c.getBoundingClientRect();
     const w=box.width,h=box.height;if(w<2||h<2)return;
     if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d);}
     const ctx=c.getContext('2d');ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
     const x=t=>42+(w-60)*(t-xMin)/(xMax-xMin),y=v=>10+(h-36)*(yMax-v)/(yMax-yMin);
     ctx.font='11px DM, sans-serif';ctx.textBaseline='middle';ctx.textAlign='right';
-    if(shade){ctx.fillStyle='#183c5388';ctx.fillRect(x(shade[0]),10,x(shade[1])-x(shade[0]),h-36);}
+    const muted=themeColor('muted'),grid=themeColor('line');
+    if(shade){
+      ctx.fillStyle=themeColor('cool');ctx.globalAlpha=.22;
+      ctx.fillRect(x(shade[0]),10,x(shade[1])-x(shade[0]),h-36);ctx.globalAlpha=1;
+    }
     for(let i=0;i<5;i++){
       const n=yMin+(yMax-yMin)*i/4;
-      ctx.fillStyle='#93a3b3';ctx.fillText(labels?labels(n):Math.round(n),37,y(n),37);
-      ctx.fillStyle='#30404daa';ctx.fillRect(x(xMin),y(n),w-60,1);
+      ctx.fillStyle=muted;ctx.fillText(labels?labels(n):Math.round(n),37,y(n),37);
+      ctx.fillStyle=grid;ctx.fillRect(x(xMin),y(n),w-60,1);
     }
-    ctx.fillStyle='#93a3b3';ctx.textAlign='center';
+    ctx.fillStyle=muted;ctx.textAlign='center';
     for(const [t,name] of ticks)ctx.fillText(name,x(t),h-9);
-    if(empty){ctx.fillStyle='#bac8d4';ctx.fillText(empty,w/2+12,h/2-19,w-66);return;}
+    if(empty){ctx.fillStyle=themeColor('pale');ctx.fillText(empty,w/2+12,h/2-19,w-66);return;}
     series.forEach(({points,color=palette,dashed=false})=>{
       if(!points.length)return;
       ctx.save();ctx.beginPath();
@@ -203,10 +206,10 @@ window.RadarSpatial = (() => {
       ctx.lineWidth=dashed?1.8:1.75;ctx.strokeStyle=color;if(dashed)ctx.setLineDash([5,4]);ctx.stroke();
       if(!dashed){
         const grad=ctx.createLinearGradient(0,0,0,h);
-        grad.addColorStop(0,color+'42');grad.addColorStop(1,color+'00');
+        grad.addColorStop(0,color);grad.addColorStop(1,'transparent');
         ctx.lineTo(x(points[points.length-1][0]),y(Math.max(0,yMin)));
         ctx.lineTo(x(points[0][0]),y(Math.max(0,yMin)));ctx.closePath();
-        ctx.fillStyle=grad;ctx.fill();
+        ctx.fillStyle=grad;ctx.globalAlpha=.26;ctx.fill();
       }
       ctx.restore();
     });
@@ -278,7 +281,7 @@ window.RadarSpatial = (() => {
     [...el('profiles').children].forEach((row,i)=>{
       const item=scores[i];
       row.firstChild.lastChild.textContent=stable?item.d.toFixed(1):'—';
-      row.firstChild.lastChild.style.color=stable&&item.d<=item.profile.limit?green:'#93a3b3';
+      row.firstChild.lastChild.style.color=stable&&item.d<=item.profile.limit?'var(--green)':'var(--muted)';
       row.firstChild.setAttribute('aria-pressed',String(i===overlay));
       row.lastChild.disabled=!!job;
     });
@@ -299,7 +302,7 @@ window.RadarSpatial = (() => {
     el('comparison').hidden=!selected;text('compareName',selected?.name||'');
     const series=[];
     const curve=v=>v.map((n,i)=>[i+1,n]);
-    if(selected)series.push({points:curve(selected.bands),color:amber,dashed:true});
+    if(selected)series.push({points:curve(selected.bands),color:themeColor('amber'),dashed:true});
     if(valid)series.push({points:curve(s.fingerprint)});
     const yMax=Math.min(260,Math.max(160,Math.ceil(Math.max(...series.flatMap(x=>x.points.map(p=>p[1])))/40)*40));
     plot('memPlot',{xMin:1,xMax:24,yMax,ticks:[1,6,12,18,24].map(i=>[i,i===1?'Band 1':String(i)]),series,empty:!series.length?'No samples yet':''});
@@ -315,14 +318,14 @@ window.RadarSpatial = (() => {
   function buildGrid(){
     const grid=el('grid');grid.replaceChildren();
     grid.style.gridTemplateColumns='repeat('+book.cols+',minmax(0,1fr))';
+    const stops=['cool','green','amber','red'];
     for(let i=0;i<book.rows*book.cols;i++){
       const button=document.createElement('button'),v=book.cells[i];
       button.className='sp-cell'+(v?' measured':'');
       button.innerHTML='<span>'+label(i)+'</span><strong>'+(v?v.score:'·')+'</strong>';
       if(v){
-        const pct=v.score/100;
-        const hue=pct<.5?206-95*pct:158-312*(pct-.5);
-        button.style.backgroundColor='hsl('+hue+',75%,67%)';
+        const position=clamp(v.score,0,100)*3/100,band=Math.min(2,Math.floor(position));
+        button.style.backgroundColor=`color-mix(in srgb,var(--${stops[band]}),var(--${stops[band+1]}) ${(position-band)*100}%)`;
       }
       button.setAttribute('aria-label','Cell '+label(i)+(v?', score '+v.score+', '+(v.detected?'motion detected':'no trigger'):', untested'));
       button.onclick=()=>{if(!job){chosen=i;forgetJob();refresh();}};
@@ -510,7 +513,7 @@ window.RadarSpatial = (() => {
       ticks:[[-windowSec,'−'+windowSec+'s'],[-windowSec/2,'−'+windowSec/2+'s'],[0,'Now']],
       labels:v=>(Math.abs(v)<.001?0:v).toFixed(top>=10?0:top>=1?1:2)+'%',
       series:[{points:points.map(p=>[(p.at-lastSample)/1000,p.y])}],empty:n?'':'Waiting for samples'});
-    plot('spectrum',{xMax:2,palette:sky,shade:[.1,.5],ticks:[[0,'0'],[.5,'0.5'],[1,'1'],[1.5,'1.5'],[2,'2 Hz']],
+    plot('spectrum',{xMax:2,palette:themeColor('cool'),shade:[.1,.5],ticks:[[0,'0'],[.5,'0.5'],[1,'1'],[1.5,'1.5'],[2,'2 Hz']],
       labels:v=>Math.round(v)+'%',series:[{points:result?.series||[]}],
       empty:result?.usable?'':result?'Very little variation':span>=6?'Sampling unstable':'Collecting samples'});
   }

@@ -8,7 +8,6 @@ window.SystemView=(()=>{
   const size=n=>!valid(n)?'—':n>=1048576?(n/1048576).toFixed(n%1048576?2:0)+' MiB':(n/1024).toFixed(1)+' KiB';
   const temp=n=>valid(n)?(unit==='F'?n*1.8+32:n).toFixed(1)+' °'+unit:'—';
   const avg=values=>values.length&&values.every(valid)?values.reduce((a,b)=>a+b)/values.length:null;
-  const keyColors=['#4deabe','#7eaaff'];
   const taskNames=new Map(Object.entries({
     tiT:'IP stack',httpd:'Web server',wifi:'Wi-Fi driver',ping:'Gateway probes',
     radar_sensor:'Motion detector',radar_modules:'Sensor modules',radar_led:'RGB LED',radar_network:'Connection manager',
@@ -64,7 +63,7 @@ window.SystemView=(()=>{
     while(history.length>901||history[0].uptime<s.uptime-900000)history.shift();
     current=s;
     lastRead=Date.now();
-    status(demo?'Demo · Simulated hardware':'Live · Refreshing every second',demo?amber:green);
+    status(demo?'Demo · Simulated hardware':'Live · Refreshing every second',demo?'var(--amber)':'var(--green)');
     $('sysReport').disabled=false;
     render();
   }
@@ -90,7 +89,7 @@ window.SystemView=(()=>{
     }catch{
       if(controller===requestInFlight){
         const age=lastRead?'Showing last reading from '+clock(lastRead):'Board data unavailable';
-        status(age+' · retrying',amber);
+        status(age+' · retrying','var(--amber)');
       }
     }finally{
       clearTimeout(timeout);
@@ -168,12 +167,13 @@ window.SystemView=(()=>{
   }
   function series(c,points,x,y,color,bottom){
     const gradient=c.createLinearGradient(0,0,0,bottom);
-    gradient.addColorStop(0,color+'59');gradient.addColorStop(1,color+'04');
+    gradient.addColorStop(0,color);gradient.addColorStop(1,'transparent');
     let prev=null,first=0;
     function finish(){
       if(!prev)return;
       c.strokeStyle=color;c.lineWidth=1.8;c.lineJoin='round';c.stroke();
-      c.lineTo(prev.x,bottom);c.lineTo(first,bottom);c.closePath();c.fillStyle=gradient;c.fill();
+      c.lineTo(prev.x,bottom);c.lineTo(first,bottom);c.closePath();c.fillStyle=gradient;
+      c.globalAlpha=.3;c.fill();c.globalAlpha=1;
       circle(c,prev.x,prev.y,2.4,color);
       prev=null;
     }
@@ -197,18 +197,20 @@ window.SystemView=(()=>{
   }
   function plots(){
     if(!current||!visible)return;
-    spark('sysRamLine','free','#b6a4ff');
-    spark('sysThermalLine','dieC','#ffb56a');
+    const keyColors=[themeColor('green'),themeColor('cool')];
+    spark('sysRamLine','free',themeColor('purple'));
+    spark('sysThermalLine','dieC',themeColor('amber'));
     const f=context('sysChart');if(!f)return;
     const [c,w,h]=f,start=current.uptime-range*1000;
     const rows=history.filter(s=>s.uptime>=start);
     const peak=Math.max(0,...rows.flatMap(s=>s.cpu).filter(valid));
     const ceiling=[5,10,20,40,60,80,100].find(v=>v>=peak)||100;
     const x=t=>34+(t-start)/(range*1000)*(w-40),y=v=>8+(1-v/ceiling)*(h-40);
-    c.font='11px DM';c.fillStyle='#849ab0';c.textBaseline='middle';
+    const grid=themeColor('line'),muted=themeColor('muted');
+    c.font='11px DM';c.fillStyle=muted;c.textBaseline='middle';
     for(let i=0;i<=4;i++){
       const n=ceiling*i/4,vy=y(n);
-      line(c,34,vy,w-5,vy,'#283842');
+      line(c,34,vy,w-5,vy,grid);
       c.fillText(+n.toFixed(2)+'%',0,vy);
     }
     c.textAlign='right';
@@ -226,7 +228,7 @@ window.SystemView=(()=>{
     const closest=rows.reduce((a,b)=>Math.abs(x(a.uptime)-cursorX)<Math.abs(x(b.uptime)-cursorX)?a:b);
     const at=x(closest.uptime);
     if(Math.abs(at-cursorX)>Math.max(8,w/range))return;
-    line(c,at,4,at,y(0),'#adc4d0aa');
+    line(c,at,4,at,y(0),muted);
     point.textContent=Math.round((current.uptime-closest.uptime)/1000)+' s ago\n'+closest.cpu.map((v,i)=>'Core '+i+'   '+percent(v)).join('\n');
     point.hidden=false;
     point.style.left=clamp(at+(at>w/2?-point.offsetWidth-9:9),1,w-point.offsetWidth-1)+'px';
@@ -245,7 +247,7 @@ window.SystemView=(()=>{
   function init(){
     $('sysPause').onclick=()=>{
       paused=!paused;pauseButton();
-      if(paused){stop();status('Paused · Board continues running',amber);}
+      if(paused){stop();status('Paused · Board continues running','var(--amber)');}
       else{status('Refreshing…','var(--muted)');poll();}
     };
     $('sysReport').onclick=report;

@@ -7,7 +7,7 @@ window.RadarGuide = [
     sections: [
       ['Get connected', 'Start with Wi-Fi setup on a new board. Open the dashboard on the same network and let calibration finish. Demo uses simulated signals.'],
       ['Walk across the link', 'Watch Signal activity rise above the threshold as you walk between the board and router. Stop and wait for the score to fall. A lasting shift can show Scene changed after three quiet seconds.'],
-      ['Read the display', 'Motion radar and Activity heatmap show band changes. New data appears on the right of the heatmap. Press a cell to inspect it. Drag the icons in Room layout to record your setup.'],
+      ['Read the display', 'Tap a radar sector or heatmap cell to inspect a band. Use the arrow keys to explore and Escape to clear. In light mode the radar starts at band 01 and runs clockwise. Darker colors on the rim and heatmap mean stronger activity. The newest samples appear on the right. Drag the icons in Room layout to record your setup.'],
       ['Interpret with care', 'People, pets, fans and objects can all disturb Wi-Fi. A single link cannot locate or identify them. A stationary person may go undetected.']
     ]
   },

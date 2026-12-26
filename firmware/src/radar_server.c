@@ -2,6 +2,9 @@
 #include "portal.h"
 #include "radar_led.h"
 #include "radar_mqtt.h"
+#ifdef RADAR_HOMEKIT
+#include "radar_homekit.h"
+#endif
 #include "system_monitor.h"
 #include "sensors.h"
 
@@ -32,6 +35,9 @@ static char json[10240];
 static radar_status_t s;
 static trace_point_t trace_copy[RADAR_TRACE_SIZE];
 static char settings_action, training_action, led_action, signature_action, stealth_action, sensor_action;
+#ifdef RADAR_HOMEKIT
+static char homekit_action;
+#endif
 
 static size_t render_status(void)
 {
@@ -75,6 +81,24 @@ static size_t render_status(void)
            led.supported ? "true":"false", led.ok ? "true":"false", led.testing ? "true":"false",
            led.mode ? led.mode : "unavailable", led.pin, led.brightness, led.heat, led.red, led.green, led.blue);
     APPEND("\"mqtt\":%s,", radar_mqtt_ready() ? "true":"false");
+#ifdef RADAR_HOMEKIT
+    radar_homekit_status_t h = radar_homekit_status();
+    // Only the generated accessory name belongs on the LAN. Never include a
+    // pairing code, controller details or user-assigned Home labels.
+    const char *name = h.accessory;
+    const size_t prefix = sizeof("WiFi Radar ") - 1;
+    if (strncmp(name, "WiFi Radar ", prefix) || name[prefix + 4] ||
+        strspn(name + prefix, "0123456789ABCDEF") != 4) name = "";
+    APPEND("\"homekit\":{\"paired\":%s,\"ready\":%s,\"display\":%s,\"filter\":%s,"
+           "\"motion\":%s,\"occupied\":%s,\"valid\":%s,\"alerts\":%s,\"strong\":%s,"
+           "\"changed\":%s,\"rotate\":%s,\"calibrating\":%s,\"page\":%d,"
+           "\"rotateSeconds\":%u,\"strongThreshold\":%u,\"accessory\":\"%s\"},",
+           h.paired ? "true":"false", h.ready ? "true":"false", h.display ? "true":"false",
+           h.filter ? "true":"false", h.motion ? "true":"false", h.occupied ? "true":"false",
+           h.valid ? "true":"false", h.alerts ? "true":"false", h.strong ? "true":"false",
+           h.changed ? "true":"false", h.rotate ? "true":"false", h.calibrating ? "true":"false",
+           h.page, h.rotate_seconds, h.strong_threshold, name);
+#endif
     const stealth_t *g = &s.stealth;
     APPEND("\"linkId\":\"%08" PRIx32 "\",\"stealth\":{\"active\":%s,\"phase\":\"%s\","
            "\"round\":%" PRIu32 ",\"remainingMs\":%" PRIu32 ",\"level\":%u,\"threshold\":%u,"
@@ -247,6 +271,33 @@ static bool integer_in_range(cJSON *item, int min, int max)
            item->valueint >= min && item->valueint <= max;
 }
 
+#ifdef RADAR_HOMEKIT
+static esp_err_t homekit_command(cJSON *root)
+{
+    if (!cJSON_IsObject(root) || cJSON_GetArraySize(root) != 1) return ESP_ERR_INVALID_ARG;
+    cJSON *item = root->child;
+    const char *key = item->string;
+    home_control_id_t control;
+    int value;
+    if (cJSON_IsBool(item)) {
+        value = cJSON_IsTrue(item);
+        if (!strcmp(key, "display")) control = HOME_DISPLAY;
+        else if (!strcmp(key, "filter")) control = HOME_FILTER;
+        else if (!strcmp(key, "alerts")) control = HOME_ALERTS;
+        else if (!strcmp(key, "rotate")) control = HOME_ROTATE;
+        else if (!strcmp(key, "calibrate") && value) control = HOME_CALIBRATE;
+        else return ESP_ERR_INVALID_ARG;
+    } else {
+        if (!strcmp(key, "page") && integer_in_range(item, 0, 2)) control = HOME_PAGE;
+        else if (!strcmp(key, "rotateSeconds") && integer_in_range(item, 5, 120)) control = HOME_INTERVAL;
+        else if (!strcmp(key, "strongThreshold") && integer_in_range(item, 1, 100)) control = HOME_THRESHOLD;
+        else return ESP_ERR_INVALID_ARG;
+        value = item->valueint;
+    }
+    return radar_homekit_set(control, value) ? ESP_OK : ESP_ERR_INVALID_STATE;
+}
+#endif
+
 static esp_err_t sensor_command(cJSON *root, const char **error)
 {
     if (!cJSON_IsObject(root)) return ESP_ERR_INVALID_ARG;
@@ -337,6 +388,11 @@ static esp_err_t post(httpd_req_t *req)
             if (saved == ESP_ERR_INVALID_STATE) return sensor_error(req, "409 Conflict", error);
             return sensor_error(req, "500 Internal Server Error", error ? error : "Sensor worker unavailable");
         }
+#ifdef RADAR_HOMEKIT
+    } else if (req->user_ctx == &homekit_action) {
+        saved = homekit_command(root);
+        valid = saved != ESP_ERR_INVALID_ARG;
+#endif
     } else if (req->user_ctx == &led_action) {
         cJSON *test = cJSON_GetObjectItemCaseSensitive(root, "test");
         cJSON *pin = cJSON_GetObjectItemCaseSensitive(root, "pin");
@@ -429,15 +485,7 @@ static void schedule_publish(void *arg)
 
 void radar_http_start(void)
 {
-    httpd_config_t config = HTTPD_DEFAULT_CONFIG();
-    config.stack_size = 9216;
-    config.max_open_sockets = MAX_CLIENTS;
-    config.max_uri_handlers = 18;
-    config.lru_purge_enable = true;
-    config.send_wait_timeout = 2;
-    config.recv_wait_timeout = 3;
-    ESP_ERROR_CHECK(httpd_start(&server, &config));
-    const httpd_uri_t routes[] = {
+    static const httpd_uri_t routes[] = {
         {.uri = "/", .method = HTTP_GET, .handler = dashboard_get},
         {.uri = "/api/status", .method = HTTP_GET, .handler = status_get},
         {.uri = "/api/system", .method = HTTP_GET, .handler = system_get},
@@ -447,6 +495,9 @@ void radar_http_start(void)
         {.uri = "/api/settings", .method = HTTP_POST, .handler = post, .user_ctx = (void *)&settings_action},
         {.uri = "/api/train", .method = HTTP_POST, .handler = post, .user_ctx = (void *)&training_action},
         {.uri = "/api/led", .method = HTTP_POST, .handler = post, .user_ctx = &led_action},
+#ifdef RADAR_HOMEKIT
+        {.uri = "/api/homekit", .method = HTTP_POST, .handler = post, .user_ctx = &homekit_action},
+#endif
         {.uri = "/api/signatures", .method = HTTP_POST, .handler = post, .user_ctx = &signature_action},
         {.uri = "/api/stealth", .method = HTTP_POST, .handler = post, .user_ctx = &stealth_action},
         {.uri = "/api/calibrate", .method = HTTP_POST, .handler = post},
@@ -457,7 +508,15 @@ void radar_http_start(void)
         {.uri = "/api/setup/start", .method = HTTP_POST, .handler = portal_start_post},
         {.uri = "/api/setup/stop", .method = HTTP_POST, .handler = portal_stop_post},
     };
-    for (size_t i = 0; i < sizeof(routes) / sizeof(*routes); ++i) {
+    httpd_config_t config = HTTPD_DEFAULT_CONFIG();
+    config.stack_size = 9216;
+    config.max_open_sockets = MAX_CLIENTS;
+    config.max_uri_handlers = sizeof(routes) / sizeof(*routes);
+    config.lru_purge_enable = true;
+    config.send_wait_timeout = 2;
+    config.recv_wait_timeout = 3;
+    ESP_ERROR_CHECK(httpd_start(&server, &config));
+    for (size_t i = 0; i < config.max_uri_handlers; ++i) {
         ESP_ERROR_CHECK(httpd_register_uri_handler(server, &routes[i]));
     }
     ESP_ERROR_CHECK(httpd_register_err_handler(server, HTTPD_404_NOT_FOUND, portal_not_found));

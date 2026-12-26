@@ -5,6 +5,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#090e13">
+<script>
+// Set the palette before loading styles, including on slow device connections.
+(() => {
+  let theme, contrast;
+  try { theme = localStorage.getItem('radar.theme'); contrast = localStorage.getItem('radar.contrast'); } catch {}
+  const data = document.documentElement.dataset;
+  data.theme = ['light','dark'].includes(theme) ? theme : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  data.contrast = ['low','high'].includes(contrast) ? contrast : 'standard';
+})();
+</script>
 <title>Lolisoft · WiFi Radar</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230a171b' stroke='%2356f2c0' stroke-width='2'/%3E%3Cpath d='M16 16L26 6' stroke='%2356f2c0' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%2356f2c0'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
@@ -15,9 +25,12 @@
 <link rel="stylesheet" href="help.css">
 <link rel="stylesheet" href="system.css">
 <link rel="stylesheet" href="sensors.css">
+<link rel="stylesheet" href="appearance.css">
+<link rel="stylesheet" href="home.css">
 </head>
 <body>
 <script>if(location.hostname==='192.168.4.1')document.body.classList.add('provisioning');</script>
+<a href="#main" class="skip" onclick="event.preventDefault();document.querySelector('main').focus()">Skip to content</a>
 <header>
  <div class="wrap top">
   <a class="brand" href="#overview" aria-label="Lolisoft WiFi Radar">
@@ -29,26 +42,41 @@
    <span><b>Lolisoft</b> <span>WiFi Radar</span></span>
   </a>
   <nav aria-label="Main">
+   <span class="navLabel">Workspace</span>
    <a href="#overview"><i data-icon="grid"></i>Overview</a>
    <a href="#sensors"><i data-icon="plug"></i>Sensors</a>
    <a href="#lab"><i data-icon="lab"></i>Lab</a>
    <a href="#training"><i data-icon="learn"></i>Training</a>
    <a href="#events"><i data-icon="list"></i>Event log</a>
+   <span class="navLabel">Device</span>
    <a href="#system"><i data-icon="chip"></i>System</a>
    <a href="#settings"><i data-icon="tune"></i>Settings</a>
    <a href="#wifi"><i data-icon="wifi"></i>Wi-Fi</a>
   </nav>
-  <div class="head-end"><button class="pill" id="linkStatus"><span class="light"></span><span id="linkLabel">Connecting</span></button><span class="divider"></span><button class="iconBtn" id="help" aria-label="Help and field guide" aria-haspopup="dialog" aria-controls="guide" title="Field guide (?)"><i data-icon="help"></i><span>Help</span></button></div>
+  <div class="head-end">
+   <button class="pill" id="linkStatus"><span class="light"></span><span id="linkLabel">Connecting</span></button>
+   <span class="divider"></span>
+   <button type="button" class="iconBtn" id="appearanceButton" aria-label="Appearance" title="Appearance"></button>
+   <button class="iconBtn" id="help" aria-label="Help and field guide" aria-haspopup="dialog" aria-controls="guide" title="Field guide (?)"><i data-icon="help"></i><span>Help</span></button>
+  </div>
  </div>
 </header>
-<main class="wrap">
+<main class="wrap" id="main" tabindex="-1">
  <section id="overview">
   <div class="heading">
    <div><h1><span id="room">Living room</span><button id="editRoom" class="iconBtn" title="Rename room" aria-label="Rename room"><i data-icon="edit"></i></button></h1>
-   <div class="meta"><i data-icon="chip"></i><span id="board">ESP32</span><b></b>2.4 GHz<b></b><span id="channel">Channel —</span><a id="ledLink" href="#settings" title="Configure the onboard heatmap LED" hidden><span class="ledDot"></span><span id="ledShort">LED</span></a></div></div>
+   <div class="meta"><i data-icon="chip"></i><span id="board">ESP32</span><b></b>2.4 GHz<b></b><span id="channel">Channel —</span><a id="ledLink" href="#settings" title="Configure the onboard heatmap LED" hidden><span class="ledDot"></span><span id="ledShort">LED</span></a>
+    <a class="textLink" id="homeShortcut" href="#settings/home" hidden><i data-icon="home"></i>Apple Home</a>
+   </div></div>
    <div class="actions"><button id="connect" class="btn"><i data-icon="plug"></i><span>Connect device</span></button><button id="calibrate" class="btn primary"><i data-icon="target"></i>Calibrate</button></div>
   </div>
   <div id="notice" hidden role="status"></div>
+  <div class="card insights" id="insights">
+   <a href="#training"><span><i data-icon="learn"></i>Motion pattern <i data-icon="arrow"></i></span><strong id="patternName">—</strong><small id="patternHint">Waiting for samples</small></a>
+   <a href="#events"><span><i data-icon="history"></i>Last motion</span><strong id="lastMovement">—</strong><small id="holdHint">Waiting for samples</small></a>
+   <button id="sceneInfo"><span><i data-icon="changed"></i>Room baseline</span><strong id="sceneName">—</strong><small id="sceneHint">Waiting for samples</small></button>
+   <a href="#settings"><span><i data-icon="pulse"></i>Sample quality</span><strong id="qualityName">—</strong><small id="qualityHint">Waiting for samples</small></a>
+  </div>
   <div class="monitor">
    <article class="card field">
     <div class="row cap"><h2><i data-icon="radar"></i><span id="fieldTitle">Motion radar</span></h2>
@@ -59,21 +87,27 @@
       </div>
     </div>
     <div class="scope" id="scope">
-     <canvas id="radar" aria-label="Radar-style visualization of signal activity across 24 frequency bands, no positions"></canvas>
-     <div id="heat" hidden><canvas id="waterfall" aria-label="Activity over the last minute by frequency band. Tap a band for its value."></canvas><div class="caption"><span id="heatReadout">24 CSI bands · 60 s</span><span>Low <em></em> High</span></div></div>
+     <canvas id="radar" tabindex="0" role="img" aria-label="Activity across 24 frequency bands. Tap a band or use the arrow keys to inspect it." aria-describedby="bandReadout"></canvas>
+     <div id="bandReadout" hidden><span id="bandNumber"></span><strong id="bandValue"></strong></div>
+     <div id="heat" hidden>
+      <div class="bandAxis" aria-hidden="true"><span>01</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+      <canvas id="waterfall" tabindex="0" role="img" aria-label="Activity over the last minute by frequency band. Tap or use the arrow keys to inspect a sample." aria-describedby="heatReadout"></canvas>
+      <div class="timeAxis" aria-hidden="true"><span>−60s</span><span>−45s</span><span>−30s</span><span>−15s</span><span>Now</span></div>
+      <div class="caption"><span id="heatReadout">24 CSI bands · 60 s</span><span>Low <em></em> High</span></div>
+     </div>
      <div id="map" hidden>
       <svg id="plan" viewBox="0 0 450 246" role="group" aria-label="Editable room layout">
-       <g stroke="#3b535d" fill="#172930" stroke-width="2.5" stroke-linejoin="round">
-        <rect x="12" y="14" width="426" height="219" fill="#112129" stroke="none"/>
-        <path d="M65 233H12V14H438V233H128" stroke="#68828c" fill="none" stroke-width="4"/>
+       <g stroke="var(--control)" fill="var(--soft)" stroke-width="2.5" stroke-linejoin="round">
+        <rect x="12" y="14" width="426" height="219" fill="var(--panel)" stroke="none"/>
+        <path d="M65 233H12V14H438V233H128" stroke="var(--muted)" fill="none" stroke-width="4"/>
         <path d="M65 233v-57a57 57 0 0 1 57 57" fill="none" stroke-dasharray="4 4"/>
-        <path d="M158 14h113M438 105v64" stroke="#80c7c4" stroke-width="5"/>
+        <path d="M158 14h113M438 105v64" stroke="var(--cool)" stroke-width="5"/>
         <rect x="36" y="35" rx="8" width="157" height="61"/><rect x="49" y="47" rx="5" width="65" height="49"/><rect x="115" y="47" rx="5" width="65" height="49"/>
         <rect x="68" y="119" rx="13" width="106" height="40"/>
         <rect x="372" y="154" rx="4" width="44" height="61"/><path d="M397 160v49"/>
         <circle cx="367" cy="62" r="31"/><circle cx="367" cy="62" r="14"/>
        </g>
-       <line id="path" stroke="#56f2c0" stroke-dasharray="6 4" stroke-width="2.5"/>
+       <line id="path" stroke="var(--green)" stroke-dasharray="6 4" stroke-width="2.5"/>
        <g id="routerPos" class="handle" tabindex="0" role="button" aria-label="Move router using arrow keys"><circle r="16"/><g data-symbol="wifi"></g><text y="32">Router</text></g>
        <g id="boardPos" class="handle" tabindex="0" role="button" aria-label="Move ESP32 using arrow keys"><circle r="16"/><g data-symbol="chip"></g><text y="32">ESP32</text></g>
       </svg>
@@ -92,20 +126,16 @@
        <button data-range="900" aria-pressed="false">15m</button>
       </div>
      </div>
-     <div class="legend"><span><b></b>Activity</span><span><b></b>Threshold <span id="threshold"></span></span></div>
-     <div id="graph"><canvas id="trace" aria-label="Signal activity and detection threshold over time"></canvas><output id="tooltip" hidden></output></div>
+     <div class="legend"><span><b></b>Activity</span><span><b></b>Threshold <span id="threshold"></span></span>
+      <span id="chartStats">Avg <strong id="chartAvg">—</strong> Peak <strong id="chartPeak">—</strong></span>
+     </div>
+     <div id="graph"><canvas id="trace" tabindex="0" role="img" aria-label="Signal activity over time. Use left and right arrows to inspect samples." aria-describedby="chartStats"></canvas><output id="tooltip" hidden></output></div>
     </article>
     <div class="metrics">
      <article class="card metric"><h2><i data-icon="wifi"></i>Wi-Fi signal</h2><div class="num"><strong id="rssi">—</strong> dBm</div><canvas id="sigChart" aria-label="Signal strength history"></canvas></article>
      <article class="card metric purple"><h2><i data-icon="pulse"></i>Sample rate</h2><div class="num"><strong id="rate">—</strong> Hz</div><canvas id="rateChart" aria-label="CSI sampling rate history"></canvas></article>
     </div>
    </div>
-  </div>
-  <div class="card insights" id="insights">
-   <a href="#training"><span><i data-icon="learn"></i>Motion pattern <i data-icon="arrow"></i></span><strong id="patternName">—</strong><small id="patternHint">Waiting for samples</small></a>
-   <a href="#events"><span><i data-icon="history"></i>Last motion</span><strong id="lastMovement">—</strong><small id="holdHint">Waiting for samples</small></a>
-   <button id="sceneInfo"><span><i data-icon="changed"></i>Room baseline</span><strong id="sceneName">—</strong><small id="sceneHint">Waiting for samples</small></button>
-   <a href="#settings"><span><i data-icon="pulse"></i>Sample quality</span><strong id="qualityName">—</strong><small id="qualityHint">Waiting for samples</small></a>
   </div>
   <article class="card recent">
    <div class="row"><h2><i data-icon="history"></i>Recent events</h2><a href="#events" class="textLink">View all <i data-icon="arrow"></i></a></div>
@@ -279,7 +309,9 @@
   </div>
  </section>
  <section id="settings" hidden>
-  <div class="heading"><div><h1>Settings</h1><p>Adjust detection for this room.</p></div></div>
+  <div class="heading"><div><h1>Settings</h1><p>Adjust detection for this room.</p></div>
+   <a class="btn" id="homeJump" href="#settings/home" hidden><i data-icon="home"></i>Apple Home</a>
+  </div>
   <div class="config">
    <form class="card padded" id="settingsForm">
     <h2><i data-icon="tune"></i>Detection</h2>
@@ -303,6 +335,88 @@
     <p>Try the other pin if the LED stays dark. Save before testing. Set brightness to zero to switch it off.</p>
     <div class="actions"><button type="button" class="btn" id="testLed">Test RGB</button><button class="btn primary" id="saveLed">Save LED</button></div>
    </form>
+   <article class="card padded" id="appleHome" hidden aria-labelledby="homeTitle">
+    <div class="row"><h2 id="homeTitle" tabindex="-1"><i data-icon="home"></i>Apple Home</h2><div class="row"><span id="homeName"></span><span class="pill" id="homePairing" role="status"></span></div></div>
+    <dl>
+     <div><dt>Motion</dt><dd id="homeMotion"></dd></div>
+     <div><dt>Occupancy</dt><dd id="homeOccupancy"></dd></div>
+     <div data-home-advanced hidden><dt>Strong Motion</dt><dd id="homeStrong"></dd></div>
+     <div data-home-advanced hidden><dt>Room Change</dt><dd id="homeChange"></dd></div>
+    </dl>
+    <p id="homeSignal" hidden></p>
+    <p id="homeSetup" hidden><span id="homeButton"></span> On your iPhone, open Home → <b>+</b> → <b>Add Accessory</b> → <b>More Options</b>. Select your radar, choose <b>Add Anyway</b> for this uncertified DIY accessory and enter the code shown on the board.</p>
+    <div id="homeLegacy">
+    <h3>Switches in Home</h3>
+    <ol id="homeSwitches">
+     <li><div><b>Radar Display</b><span>Turns the board’s screen on or off.</span></div><strong id="homeDisplay"></strong></li>
+     <li><div><b>Noise Filter</b><span>Ignores <a href="#lab/noise">trained disturbances</a> for motion and occupancy.</span></div><strong id="homeFilter"></strong></li>
+     <li><div><b>Calibrate Radar</b><span>Stay still while the radar learns the room. The switch resets itself.</span></div><strong>Tap once</strong></li>
+    </ol>
+    </div>
+    <div id="homeConfig" data-home-advanced hidden>
+     <div class="homeColumns">
+      <section>
+       <h3>Detection and alerts</h3>
+       <div class="homeSetting">
+        <div><b>Radar Alerts</b><span>Pause sensor and gesture events in Home. Local sensing continues.</span></div>
+        <button type="button" class="homeToggle" role="switch" aria-label="Radar Alerts" aria-checked="false" data-home-key="alerts"></button>
+       </div>
+       <div class="homeSetting">
+        <div><b>Noise Filter</b><span>Exclude <a href="#lab/noise">trained disturbances</a> from motion and occupancy.</span></div>
+        <button type="button" class="homeToggle" role="switch" aria-label="Noise Filter" aria-checked="false" data-home-key="filter"></button>
+       </div>
+       <div class="homeSetting">
+        <div><b>Calibrate Radar</b><span>Stay still while the radar learns the room.</span></div>
+        <button type="button" class="btn" id="homeCalibrate">Calibrate</button>
+       </div>
+       <label for="homeThreshold">Strong Motion threshold<output id="homeThresholdValue" for="homeThreshold"></output></label>
+       <input id="homeThreshold" type="range" min="1" max="100" step="1" data-home-key="strongThreshold">
+       <p>Motion at or above this score triggers Strong Motion for at least 2 seconds. Occupancy stays active for <b id="homeHold"></b> after movement stops.</p>
+       <p>Room Change appears as a contact sensor. <b>Open</b> means the room’s Wi-Fi pattern shifted. <b>Closed</b> means it returned to baseline.</p>
+      </section>
+      <section>
+       <h3>Board display</h3>
+       <div class="homeSetting">
+        <div><b>Radar Display</b><span>Tap the board’s button to wake the screen.</span></div>
+        <button type="button" class="homeToggle" role="switch" aria-label="Radar Display" aria-checked="false" data-home-key="display"></button>
+       </div>
+       <div id="homePages" hidden>
+        <div class="seg" role="group" aria-label="TTGO display page">
+         <button type="button" data-home-page="0"><i data-icon="wave"></i>Activity</button>
+         <button type="button" data-home-page="1"><i data-icon="heat"></i>Heatmap</button>
+         <button type="button" data-home-page="2"><i data-icon="list"></i>Stats</button>
+        </div>
+        <p>Choosing a page wakes the TTGO and stops rotation. In Home, use Show Activity, Show Heatmap or Show Stats.</p>
+        <div class="homeSetting">
+         <div><b>Auto Rotate</b><span>Cycle through all three screens.</span></div>
+         <button type="button" class="homeToggle" role="switch" aria-label="Auto Rotate" aria-checked="false" data-home-key="rotate"></button>
+        </div>
+        <label for="homeInterval">Time per screen<output id="homeIntervalValue" for="homeInterval"></output></label>
+        <input id="homeInterval" type="range" min="5" max="120" step="1" data-home-key="rotateSeconds">
+       </div>
+       <h3>Live board readings</h3>
+       <div id="homeReadings">
+        <div>Activity<b id="homeActivity"></b></div><div>Quality<b id="homeQuality"></b></div>
+        <div>Wi-Fi signal<b id="homeRssi"></b></div><div>Sample rate<b id="homeRate"></b></div>
+        <div>Motion events<b id="homeMotions"></b></div><div>Room changes<b id="homeChanges"></b></div>
+       </div>
+       <p>Wi-Fi channel <b id="homeChannel"></b> · Totals since startup. Values are also available in HomeKit clients that support custom readings.</p>
+      </section>
+     </div>
+     <p id="homeFeedback" role="status"></p>
+    </div>
+    <div id="homeControls" hidden>
+     <div class="row"><h3>Gesture buttons</h3><a href="#lab/gestures">Teach gestures</a></div>
+     <p>iOS may show only numbers. Button 1 matches gesture 1, and so on. Record three examples per gesture, then assign each button a <b>Single Press</b> action in Home.</p>
+     <ol id="homeGestures" aria-label="Home buttons, gesture names and saved example counts">
+      <li><b>Button 1</b><span id="homeGesture1"></span><strong id="homeCount1"></strong></li>
+      <li><b>Button 2</b><span id="homeGesture2"></span><strong id="homeCount2"></strong></li>
+      <li><b>Button 3</b><span id="homeGesture3"></span><strong id="homeCount3"></strong></li>
+     </ol>
+     <p id="homeMismatch" hidden>Gesture recognition paused. The router or channel changed.</p>
+     <p>Compare walking and object movements in <a href="#training">Training</a>.</p>
+    </div>
+   </article>
    <article class="card padded diagnostics"><h2><i data-icon="pulse"></i>Signal diagnostics</h2>
     <div class="bands" id="liveBands" aria-label="24 Wi-Fi frequency bands"></div>
     <div class="caption"><span>Band 1</span><span id="bandCount"></span><span>24</span></div>
@@ -424,6 +538,8 @@
 <script src="system.js"></script>
 <script src="sensor-setup.js"></script>
 <script src="sensors.js"></script>
+<script src="appearance.js"></script>
+<script src="home.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

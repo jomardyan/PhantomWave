@@ -157,7 +157,7 @@ window.RadarHelp = (() => {
     trigger=button;
     data=tip;
     if(button.parentElement.matches('.cap h2')){
-      if(view==='heat')data=['','Activity heatmap','Each row tracks one frequency band. New samples appear at the right. Tap the heatmap for a reading.','overview'];
+      if(view==='heat')data=['','Activity heatmap','Each heatmap row tracks one frequency band. New samples appear at the right. In light mode, darker cells mean more activity and stripes mark missing data. Tap a cell or use the arrow keys to inspect it.','overview'];
       if(view==='map')data=['','Room layout','Drag the two devices to match your room. For measured coverage, walk the grid in Sensitivity map.','mapping'];
     }
     write('tipTitle',data[1]);

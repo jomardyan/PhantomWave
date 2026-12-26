@@ -12,7 +12,7 @@ window.RadarTips = [
     'A task running continuously on one processor would show 100%. The list is sampled and omits idle tasks. Task numbers stand in for unknown names.', 'system'],
   // Overview
   ['#overview .field .cap h2', 'Reading the radar',
-    'Movement changes how Wi-Fi reaches the ESP32. The radar shows changes across 24 frequency bands, so a bright spot cannot tell you where someone is.', 'overview'],
+    'Tap any of the 24 frequency bands to see its activity score. In light mode, stronger signals reach farther from the center and blue circles mark distinct peaks. The radar cannot locate people.', 'overview'],
   ['#portal .joinIntro h1', 'Connect your phone first',
     'Stay connected to the ESP32 hotspot even if the phone reports no internet. Choose your home network below. Wi-Fi setup uses plain HTTP, so use a private location.', 'wifi'],
   ['#labTop h1', 'Getting started in Signal Lab',

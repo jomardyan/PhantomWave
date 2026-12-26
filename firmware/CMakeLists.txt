@@ -1,5 +1,12 @@
 cmake_minimum_required(VERSION 3.16)
 list(APPEND EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/src")
+if(DEFINED ENV{RADAR_HOMEKIT_PATH})
+    file(TO_CMAKE_PATH "$ENV{RADAR_HOMEKIT_PATH}/components/homekit" homekit_components)
+    if(NOT EXISTS "${homekit_components}/esp_hap_core/CMakeLists.txt")
+        message(FATAL_ERROR "RADAR_HOMEKIT_PATH must point to an esp-homekit-sdk checkout")
+    endif()
+    list(APPEND EXTRA_COMPONENT_DIRS "${homekit_components}")
+endif()
 list(REMOVE_DUPLICATES EXTRA_COMPONENT_DIRS)
 set(COMPONENTS src)
 # PlatformIO injects a helper with the default C, C++ and assembler flags.

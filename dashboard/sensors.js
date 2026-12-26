@@ -2,11 +2,11 @@
 window.SensorView=(()=>{
   const {models,key,pins,assignments}=SensorSetup;
   const fields={
-    temperature:['Temperature','°C','#4deabe'], humidity:['Humidity','%','#6bbaff'],
-    pressure:['Pressure','hPa','#b19cff'], light:['Light','lx','#f8bc6a'],
-    soil:['Soil moisture','raw','#99df82'], analog:['Analog input','raw','#6bbaff'],
-    motion:['Motion','','#b19cff',['Still','Motion']],input:['Input','','#6bbaff',['Inactive','Active']],
-    output:['Output','','#4deabe',['Off','On']]
+    temperature:['Temperature','°C','green'], humidity:['Humidity','%','cool'],
+    pressure:['Pressure','hPa','purple'], light:['Light','lx','amber'],
+    soil:['Soil moisture','raw','green'], analog:['Analog input','raw','cool'],
+    motion:['Motion','','purple',['Still','Motion']],input:['Input','','cool',['Inactive','Active']],
+    output:['Output','','green',['Off','On']]
   };
   const names={waiting:'Waiting',disabled:'Disabled',error:'Check wiring',stale:'Delayed'};
   const endpoint='/api/sensors',hour=3600000;
@@ -211,7 +211,7 @@ window.SensorView=(()=>{
       const model=models[m.type],k=model.channels[0];
       const b=document.createElement('button');
       b.dataset.slot=m.slot;
-      b.style.setProperty('--ink',fields[k][2]);
+      b.style.setProperty('--ink','var(--'+fields[k][2]+')');
       b.innerHTML='<span class="sensorIcon">'+icon(model.icon)+'</span><span class="sensorName"><b></b><small></small></span><strong></strong>';
       b.querySelector('b').textContent=m.name;
       b.querySelector('small').textContent=model.title+' · '+(m.pin2?'I²C':'GPIO '+m.pin);
@@ -251,7 +251,7 @@ window.SensorView=(()=>{
     if(offline)message=board?'Last update '+clock(lastRead)+' · Retrying…':'Waiting for sensor data · Retrying…';
     if(paused)message='Paused at '+clock(lastRead)+' · Board continues sampling';
     if(busy)message='Saving…';
-    $('sensorStatus').style.setProperty('--status',locked||demo?amber:green);
+    $('sensorStatus').style.setProperty('--status',locked||demo?'var(--amber)':'var(--green)');
     write('sensorStatus',message);
     const m=current();
     if(!m)return;
@@ -272,7 +272,7 @@ window.SensorView=(()=>{
       model.channels.forEach((field,index)=>{
         const b=document.createElement('button');
         b.dataset.channel=index;
-        b.style.setProperty('--ink',fields[field][2]);
+        b.style.setProperty('--ink','var(--'+fields[field][2]+')');
         b.innerHTML='<span>'+fields[field][0]+'</span><strong></strong>';
         b.onclick=()=>{channel=index;cursor=null;render();};
         metrics.append(b);
@@ -305,7 +305,7 @@ window.SensorView=(()=>{
     if(!visible||!m)return;
     const frame=context('sensorChart');
     if(!frame)return;
-    const [c,w,h]=frame,k=metric(m),color=fields[k][2],binary=fields[k][3];
+    const [c,w,h]=frame,k=metric(m),color=themeColor(fields[k][2]),binary=fields[k][3];
     const rows=windowRows(m),good=rows.filter(r=>r.values.length);
     const numbers=good.map(r=>r.values[channel]);
     const tip=$('sensorPoint');
@@ -330,11 +330,12 @@ window.SensorView=(()=>{
     const left=binary?48:46,right=w-8,bottom=h-28;
     const x=t=>left+(t-start)/span*(right-left);
     const y=n=>bottom-(n-lower)/(ticks*tick)*(bottom-14);
+    const grid=themeColor('line'),muted=themeColor('muted');
     c.font='11px DM';c.textBaseline='middle';c.textAlign='left';
     for(let i=0;i<=ticks;i++){
       const n=lower+i*tick,vy=y(n);
-      line(c,left,vy,right,vy,'#293842');
-      c.fillStyle='#9bb0c2';
+      line(c,left,vy,right,vy,grid);
+      c.fillStyle=muted;
       c.fillText(binary?binary[i]:format(k,n),0,vy,left-5);
     }
     const divisions=w<420?2:4;
@@ -345,13 +346,14 @@ window.SensorView=(()=>{
       c.fillText(seconds?'−'+label:'Latest',x(board.uptime-seconds*1000),h-8);
     }
     const fill=c.createLinearGradient(0,0,0,bottom);
-    fill.addColorStop(0,color+'59');fill.addColorStop(1,color+'04');
+    fill.addColorStop(0,color);fill.addColorStop(1,'transparent');
     let first,previous;
     function finish(){
       if(!previous)return;
       const end=x(previous.at),v=y(previous.values[channel]);
       c.strokeStyle=color;c.lineWidth=2;c.lineJoin='round';c.stroke();
-      c.lineTo(end,bottom);c.lineTo(first,bottom);c.closePath();c.fillStyle=fill;c.fill();
+      c.lineTo(end,bottom);c.lineTo(first,bottom);c.closePath();c.fillStyle=fill;
+      c.globalAlpha=.3;c.fill();c.globalAlpha=1;
       circle(c,end,v,3,color);
       previous=null;
     }
@@ -370,8 +372,8 @@ window.SensorView=(()=>{
     if(cursor===null)return;
     const target=good.reduce((a,b)=>Math.abs(a.at-cursor)<Math.abs(b.at-cursor)?a:b);
     const at=x(target.at),v=target.values[channel];
-    line(c,at,4,at,bottom,'#a4b7c49c');
-    circle(c,at,y(v),4,color,'#fff',1.5);
+    line(c,at,4,at,bottom,muted);
+    circle(c,at,y(v),4,color,themeColor('panel'),1.5);
     write('sensorPoint',clock(boot+target.at)+' · '+value(k,v));
     tip.hidden=false;
     tip.style.left=clamp(at-tip.offsetWidth/2,0,w-tip.offsetWidth)+'px';

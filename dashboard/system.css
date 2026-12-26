@@ -1,52 +1,40 @@
 /* Processor, memory and storage diagnostics */
-@media(min-width:831px) and (max-width:1290px) {
- .top{grid-template-columns:auto 1fr auto}
- nav{justify-content:center;gap:15px}
- nav a .ico{display:none}
-}
-@media(min-width:831px) and (max-width:940px) {nav{gap:10px}nav a{font-size:12px}}
-@media(max-width:710px){
- nav{gap:3px}
- nav a{flex-direction:column;justify-content:center;gap:3px;font-size:clamp(10px,2.7vw,12px);white-space:nowrap;letter-spacing:-.03em}
- nav a .ico{display:block;width:16px;height:16px}
- .top{grid-template-rows:58px 52px}
-}
 #system .heading p{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:var(--pale)}
-#sysStatus::before{content:'';display:block;width:7px;height:7px;border-radius:50%;background:var(--status,var(--muted));box-shadow:0 0 8px var(--status,transparent)}
+#sysStatus::before{content:'';display:block;width:7px;height:7px;border-radius:50%;background:var(--status,var(--muted));box-shadow:0 0 0 3px color-mix(in srgb,var(--status,var(--muted)) 12%,transparent)}
 .sysGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;font-variant-numeric:tabular-nums}
 .sysGrid>.card{padding:21px 23px;--ink:var(--green)}
 .sysGrid h2>.ico{color:var(--ink)}
 .sysGrid .row{gap:8px}
 .sysGrid .seg button{min-width:34px}
-.sysGrid .sysCpu{grid-column:span 2;background:linear-gradient(145deg,#13232a45,transparent 58%),var(--panel)}
+.sysGrid .sysCpu{grid-column:span 2;background:var(--panel)}
 .sysSummary{display:flex;align-items:center;gap:clamp(22px,4vw,55px);margin:13px 0 16px}
 .sysSummary strong,.sysSummary b,.sysValue{display:block;font-weight:650;line-height:1.24;letter-spacing:-.045em}
 .sysSummary strong{font-size:clamp(30px,3vw,40px)}
 .sysSummary b{font-size:23px;margin-bottom:4px}
 #sysCore0{color:var(--green)}
-#sysCore1{color:#7eaaff}
+#sysCore1{color:var(--cool)}
 .sysSummary small,.sysCaption,.sysGrid p,#sysCount,#sysClock{color:var(--muted);font-size:13px;font-weight:500;letter-spacing:normal}
 .sysCaption{display:flex;align-items:center;justify-content:space-between;margin-top:9px;gap:5px;font-size:12px}
 .sysPlot{position:relative}
 #sysChart{display:block;width:100%;height:174px;touch-action:pan-y}
-#sysPoint{position:absolute;background:#0a131bed;border:1px solid #3c5261;border-radius:8px;white-space:pre;color:var(--pale);font-size:12px;line-height:1.6;padding:8px 12px;pointer-events:none}
-.sysGrid>.sysBoard{background:radial-gradient(ellipse at 12% 0%,#143c40,transparent 55%),var(--panel);display:flex;flex-direction:column}
+#sysPoint{position:absolute;background:var(--raised);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:8px;white-space:pre;color:var(--pale);font-size:12px;line-height:1.6;padding:8px 12px;pointer-events:none}
+.sysGrid>.sysBoard{background:linear-gradient(150deg,color-mix(in srgb,var(--green) 5%,var(--panel)),var(--panel) 62%);display:flex;flex-direction:column}
 .sysPart{display:flex;align-items:center;gap:15px;padding:4px 0 16px}
-.sysPart>.ico{width:53px;height:53px;padding:9px;border-radius:14px;color:var(--green);background:#143932;border:1px solid #236259;stroke-width:1.4}
+.sysPart>.ico{width:53px;height:53px;padding:9px;border-radius:14px;color:var(--green);background:color-mix(in srgb,var(--green) 9%,var(--panel));border:1px solid color-mix(in srgb,var(--green) 25%,var(--line));stroke-width:1.4}
 .sysPart h2{font-size:24px;letter-spacing:-.04em}
 .sysGrid dl{margin:8px 0 0;line-height:1.4;display:grid;grid-template-columns:auto minmax(0,1fr);font-size:13px}
 .sysGrid dt,.sysGrid dd{display:flex;align-items:center;padding:9px 0}
 .sysGrid dd{font-weight:620;justify-content:flex-end;overflow-wrap:anywhere;padding-left:9px}
 .sysGrid dt:last-of-type,.sysGrid dd:last-of-type{border-bottom:0;padding-bottom:0}
 .sysBoard dl{flex:1}
-.sysGrid .sysMemory{--ink:#b6a4ff}
-.sysGrid .sysTemp{--ink:#ffb56a}
-.sysGrid .sysStorage{--ink:#7eaaff}
+.sysGrid .sysMemory{--ink:var(--purple)}
+.sysGrid .sysTemp{--ink:var(--amber)}
+.sysGrid .sysStorage{--ink:var(--cool)}
 .sysValue{margin:18px 0 12px;font-size:31px;color:var(--ink)}
 .sysGrid .sysTemp .sysValue{margin-top:12px}
 .sysGrid .sysTemp .seg button{min-width:30px}
 #sysRamLine,#sysThermalLine{display:block;width:100%;height:46px}
-.sysMeter{border-radius:8px;overflow:hidden;height:7px;background:#273445}
+.sysMeter{border-radius:8px;overflow:hidden;height:7px;background:var(--line)}
 .sysMeter b{display:block;height:100%;border-radius:inherit;background:var(--ink);width:0}
 #sysApp{margin-top:10px;font-size:12px}
 .sysStorage>.sysMeter{height:9px;margin-top:20px}
@@ -57,7 +45,7 @@
 .sysProcess span{overflow-wrap:anywhere}
 .sysProcess small{display:block;color:var(--muted);font-size:12px}
 .sysProcess strong{text-align:right;font-size:14px}
-.sysProcess:nth-child(even){--ink:#7eaaff}
+.sysProcess:nth-child(even){--ink:var(--cool)}
 .sysProcess .sysMeter b{min-width:2px}
 .sysEmpty{grid-column:1/-1;color:var(--muted);padding:10px 0}
 @media(max-width:1100px){

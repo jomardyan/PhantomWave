@@ -14,6 +14,7 @@ typedef struct {
     detector_reading_t reading;
     int8_t rssi;
     char ip[16];
+    char homekit[11]; // Temporary on-device overlay, empty for normal operation.
     bool calibrating;
 } oled_view_t;
 

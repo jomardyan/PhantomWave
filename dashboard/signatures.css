@@ -5,26 +5,26 @@
 .sigState,.sigLine small,.sigCaption{color:var(--muted);font-size:13px}
 .sigMeter h2{margin-top:5px;font-size:clamp(19px,2.4vw,25px);overflow-wrap:anywhere}
 .sigBadge{font-size:17px;font-variant-numeric:tabular-nums;color:var(--sig);text-align:right}
-.sigStrip{height:74px;display:flex;gap:5px;align-items:flex-end;margin:17px 0 8px;background:repeating-linear-gradient(0deg,#aebfc512 0 1px,transparent 1px 33%)}
+.sigStrip{height:74px;display:flex;gap:5px;align-items:flex-end;margin:17px 0 8px;background:repeating-linear-gradient(0deg,var(--faint) 0 1px,transparent 1px 33%)}
 .sigStrip i{flex:1;background:linear-gradient(to bottom,var(--sig),color-mix(in srgb,var(--sig) 30%,transparent));border-radius:4px 4px 0 0}
 .sigCaption{font-variant-numeric:tabular-nums;font-size:12px}
 .sigQuality{white-space:nowrap}
-.sigProgress{height:5px;background:#ffffff16;border-radius:4px;overflow:hidden;margin-top:16px}
+.sigProgress{height:5px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:16px}
 .sigProgress b{display:block;height:100%;background:var(--sig)}
 .sigInfo{margin:16px 0;color:var(--pale);min-height:43px}
 .sigSlots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .sigSlot,.sigTips,.sigRecent{padding:21px}
 .sigSlot.sigHighlight{border-color:var(--sig)}
 .sigLine label{margin:0;color:var(--sig);font-weight:680}
-.sigSlot input{font-family:inherit;font-size:16px;box-sizing:border-box;width:100%;margin:16px 0;padding:10px 12px;color:#eff5f8;background:#0d141b;border:1px solid #334455;border-radius:8px;min-width:0}
+.sigSlot input{font-family:inherit;font-size:16px;box-sizing:border-box;width:100%;margin:16px 0;padding:10px 12px;color:var(--text);background:var(--soft);border:1px solid var(--line);border-radius:8px;min-width:0}
 .sigSlot input:read-only{color:var(--pale);border-color:var(--line)}
 .sigCount{display:flex;gap:5px;margin-bottom:20px}
 .sigCount i{flex:1;height:5px;background:var(--line);border-radius:4px}
 .sigCount i.sigFilled{background:var(--sig)}
 .sigButtons{gap:8px}
 .sigButtons .btn{padding:0 12px}
-.sigButtons .primary{flex:1;background:var(--sig);color:#091417}
-.sigButtons .primary:not(:disabled):hover{background:color-mix(in srgb,var(--sig) 78%,white)}
+.sigButtons .primary{flex:1;background:var(--sig);color:var(--on-accent)}
+.sigButtons .primary:not(:disabled):hover{background:color-mix(in srgb,var(--sig) 85%,var(--text))}
 .sigTips,.sigRecent{margin-top:18px}
 .sigRecent p{margin:5px 0 14px;color:var(--muted);font-size:13px}
 .sigRecent>div>div{display:grid;grid-template-columns:1fr auto auto;gap:14px;align-items:center;padding:11px 0;border-top:1px solid var(--line);font-size:13px}

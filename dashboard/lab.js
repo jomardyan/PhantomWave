@@ -241,7 +241,8 @@ window.RadarLab = (() => {
     const f=context('replayPlot');
     if(f){
       const [c,w,h]=f;
-      for(let j=0;j<=4;j++)line(c,0,h*j/4,w,h*j/4,'#293943',1);
+      const grid=themeColor('line');
+      for(let j=0;j<=4;j++)line(c,0,h*j/4,w,h*j/4,grid,1);
       const plot=(set,col)=>{
         c.beginPath();let prev;
         for(const row of set){
@@ -254,9 +255,10 @@ window.RadarLab = (() => {
         }
         c.strokeStyle=col;c.lineWidth=2;c.stroke();
       };
-      if(clip)plot(v,green);if(shadow)plot(shadow.rows,purple);
+      if(clip)plot(v,themeColor('green'));if(shadow)plot(shadow.rows,themeColor('purple'));
       const x=position/span*w;
-      c.fillStyle='#06101b72';c.fillRect(x,0,w-x,h);line(c,x,0,x,h,'#f1ffff',1.4);
+      c.fillStyle=themeColor('bg');c.globalAlpha=.44;c.fillRect(x,0,w-x,h);c.globalAlpha=1;
+      line(c,x,0,x,h,themeColor('text'),1.4);
     }
     RadarVisuals.render('sculpture',sub,{...state,replay:true,demo,activity:sub.at(-1)?.a||0});
   }
@@ -340,7 +342,8 @@ window.RadarLab = (() => {
         const pos=xy(24*j/n,fill?.15:.1);circle(c,...pos,2.4,color);
       }
     }
-    if(b)draw(b,purple,0,false);if(a)draw(a,green,0,true);
+    // Keep the artwork luminous on its dark canvas in both themes.
+    if(b)draw(b,'#b19cff',0,false);if(a)draw(a,'#4deabe',0,true);
   }
 
   function makeGame(){
@@ -389,8 +392,9 @@ window.RadarLab = (() => {
     write('startGame',active?'Stop round':'Start round');
     const label=!lastPacket?'Offline':gameLabels[phase]||'Ready';
     const a=validSignal()?state.activity:0;
-    const col=!lastPacket?'#8391a8':phase==='detected'?'#ff686e':phase==='ready'?blue:phase==='clear'?green:a>=limit*.7?'#ffc459':green;
-    $('gameResult').style.color=col;write('gameResult',label);
+    const tone=!lastPacket?'muted':phase==='detected'?'red':phase==='ready'?'cool':phase==='clear'?'green':a>=limit*.7?'amber':'green';
+    const col={muted:'#b8cadd',red:'#ff777e',cool:'#6bbaff',green:'#4deabe',amber:'#ffc459'}[tone];
+    $('gameResult').style.color='var(--'+tone+')';write('gameResult',label);
     write('gameCaption',validSignal()?'Activity '+a+' · Limit '+limit+' · '+state.activeBands+' bands active':'No live samples');
     const bestKey=configKey('best-'+level.value);
     const previous=read(bestKey,0);

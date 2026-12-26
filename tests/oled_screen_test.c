@@ -71,10 +71,38 @@ static void check_readings(void)
     assert(memcmp(frame.page[4], idle.page[4], OLED_WIDTH));
 }
 
+static void check_homekit(void)
+{
+    oled_view_t v = {.ip = "192.168.10.121"};
+    oled_frame_t normal, code, next;
+    oled_render(&normal, &v, NULL, "");
+    strcpy(v.homekit, "888-88-882");
+    oled_render(&code, &v, NULL, "");
+    // Both ends of the widest possible code fit at double height.
+    assert(code.page[2][11] && code.page[2][59]);
+    assert(memcmp(&normal, &code, sizeof(code)));
+    oled_render(&next, &v, "Lolisoft Radar-1A2B", "connected");
+    assert(!memcmp(&normal, &next, sizeof(normal)));
+    strcpy(v.homekit, "Paired");
+    oled_render(&next, &v, NULL, "");
+    assert(!memcmp(code.page[0], next.page[0], OLED_WIDTH));
+    assert(memcmp(code.page[2], next.page[2], OLED_WIDTH));
+    assert(memcmp(code.page[4], next.page[4], OLED_WIDTH));
+    v.homekit[0] = 0;
+    oled_render(&next, &v, NULL, "");
+    assert(!memcmp(&normal, &next, sizeof(normal)));
+    v.ip[0] = 0;
+    oled_render(&normal, &v, NULL, "");
+    strcpy(v.homekit, "222-22-223");
+    oled_render(&next, &v, NULL, "");
+    assert(!memcmp(&normal, &next, sizeof(normal)));
+}
+
 int main(void)
 {
     check_setup();
     check_readings();
-    puts("OLED setup, IP address, calibration, motion and signal loss passed");
+    check_homekit();
+    puts("OLED setup, IP address, calibration, motion, signal loss and HomeKit passed");
     return 0;
 }

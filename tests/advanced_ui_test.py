@@ -1,6 +1,6 @@
 """uv run --with playwright tests/advanced_ui_test.py [--screenshots DIRECTORY]
 
-Run the packaged UI against an in-memory v2 sensor. No device is contacted.
+Run the packaged UI against in-memory sensor snapshots. No device is contacted.
 """
 import argparse
 import json
@@ -61,7 +61,7 @@ def main():
                     return route.fulfill(json=status)
                 if url.path == "/api/history":
                     return route.fulfill(json=dict(session=1, points=trace))
-            if req.method == "POST" and url.path in ("/api/led", "/api/train"):
+            if req.method == "POST" and url.path in ("/api/led", "/api/train", "/api/homekit"):
                 posts.append((url.path, req.post_data_json))
                 return route.fulfill(json={"ok": True})
         errors.append(f"Unexpected request {req.method} {req.url}")
@@ -115,6 +115,7 @@ def main():
         page.goto(f"http://{IP}/")
         expect(find(".pill.online")).to_be_visible()
         expect(find("#ledLink")).to_be_visible()
+        expect(find("#homeShortcut")).to_be_hidden()
         assert sockets and "/api/history" in gets, (sockets, gets)
         capture("overview", 1440)
         navigate("training")
@@ -194,6 +195,189 @@ def main():
         update()
         expect(find("#ledBrightness")).to_have_value("0")
         expect(find("#ledPin")).to_have_value("38")
+        # Standalone builds omit Home. Older HomeKit builds are read-only.
+        expect(find("#appleHome")).to_be_hidden()
+        expect(find("#homeJump")).to_be_hidden()
+        before = len(posts)
+        home = dict(paired=False, ready=False, display=True, filter=False,
+                    motion=False, occupied=False, valid=False)
+        led.update(supported=False)
+        update(board="ESP32", state="calibrating", homekit=home)
+        expect(find("#homePairing")).to_have_text("Starting")
+        expect(find("#homeMotion")).to_have_text("—")
+        expect(find("#homeSignal")).to_contain_text("Calibrating")
+        expect(find("#homeSetup")).to_be_hidden()
+        home.update(ready=True, valid=True)
+        update(state="idle")
+        expect(find("#homePairing")).to_have_text("Ready to pair")
+        expect(find("#homeButton")).to_contain_text("lower button")
+        expect(find("#homeSetup")).to_contain_text("Add Anyway")
+        expect(find("#homeDisplay")).to_have_text("On")
+        expect(find("#homeFilter")).to_have_text("Off")
+        expect(find("#homeSwitches b")).to_have_text(["Radar Display", "Noise Filter", "Calibrate Radar"])
+        expect(find("#homeGestures")).to_be_hidden()
+        capture("apple-setup", 320)
+        update(board="ESP32-C3")
+        expect(find("#homeButton")).to_contain_text("Tap BOOT")
+        home.update(paired=True, occupied=True, display=False, filter=True)
+        update()
+        expect(find("#homeSetup")).to_be_hidden()
+        expect(find("#homePairing")).to_have_text("Paired")
+        expect(find("#homeMotion")).to_have_text("Clear")
+        expect(find("#homeOccupancy")).to_have_text("Occupied")
+        expect(find("#homeDisplay")).to_have_text("Off")
+        expect(find("#homeFilter")).to_have_text("On")
+        expect(find("#homeLegacy")).to_be_visible()
+        expect(find("#homeConfig")).to_be_hidden()
+        expect(find("#appleHome button:visible, #appleHome input:visible")).to_have_count(0)
+        expect(find("#homeGestures b")).to_have_text(["Button 1", "Button 2", "Button 3"])
+        expect(find("#homeGestures span")).to_have_text(["Untrained"] * 3)
+        expect(find("#homeGestures strong")).to_have_text(["0 / 3"] * 3)
+        expect(find("#homeControls")).to_contain_text("Single Press")
+        sig = dict(names=["Double wave", "Sweep", "", "Fan", "", ""], counts=[3, 1, 0, 3, 0, 0])
+        update(signatures=sig)
+        expect(find("#homeGestures span")).to_have_text(["Double wave", "Sweep", "Untrained"])
+        expect(find("#homeGestures strong")).to_have_text(["3 / 3", "1 / 3", "0 / 3"])
+        expect(find("#homeGestures .on")).to_have_count(1)
+        capture("apple-paired", 1440)
+        capture("apple-paired-phone", 390)
+        sig.update(names=["LongGestureName12345", "<b>Sweep</b>", "Tap"], counts=[3, 2, 1], mismatch=True)
+        update()
+        expect(find("#homeGesture2")).to_have_text("<b>Sweep</b>")
+        expect(find("#homeGesture2 b")).to_have_count(0)
+        expect(find("#homeCount2")).to_have_text("2 / 3")
+        expect(find("#homeMismatch")).to_be_visible()
+        expect(find("#homeGestures .on")).to_have_count(0)
+        capture("apple-long-label", 320)
+        assert find("#appleHome").evaluate("el => el.scrollWidth <= el.clientWidth")
+        del status["signatures"]
+        home.update(motion=True)
+        update(state="motion")
+        expect(find("#homeMotion")).to_have_text("Detected")
+        home.update(valid=False)
+        update(state="no_signal")
+        expect(find("#homeOccupancy")).to_have_text("—")
+        expect(find("#homeSignal")).to_be_visible()
+        page.click('#appleHome a[href="#training"]')
+        expect(find("#training")).to_be_visible()
+        navigate("settings")
+        for mode in ("gestures", "noise"):
+            page.click(f'#appleHome a[href="#lab/{mode}"]:visible')
+            expect(find("#labSwitch")).to_have_value(mode)
+            navigate("settings")
+        assert len(posts) == before
+
+        # The TTGO exposes the full status and a shortcut directly to the card.
+        navigate("overview")
+        home.update(ready=True, paired=True, valid=True, display=True, filter=False,
+                    motion=True, occupied=True, alerts=True, strong=True, changed=True,
+                    rotate=True, calibrating=False, page=0, rotateSeconds=10,
+                    strongThreshold=75, accessory="WiFi Radar A1F2")
+        # Unexpected private fields from a future or malformed frame must stay out of the UI.
+        home.update(pin="821-47-395", controller="private-controller-fixture")
+        update(board="ESP32", state="motion", activity=83)
+        expect(find("#homeShortcut")).to_be_visible()
+        expect(find("#homeShortcut")).to_have_attribute("href", "#settings/home")
+        capture("apple-overview", 320)
+        page.click("#homeShortcut")
+        expect(page).to_have_url(f"http://{IP}/#settings/home")
+        expect(find("#settings")).to_be_visible()
+        expect(find("#homeTitle")).to_be_in_viewport()
+        expect(find("#homeName")).to_have_text(home["accessory"])
+        expect(find("#homeLegacy")).to_be_hidden()
+        expect(find("#homeConfig")).to_be_visible()
+        expect(find("#homePages")).to_be_visible()
+        expect(find("#homeStrong")).to_have_text("Detected")
+        expect(find("#homeChange")).to_have_text("Open")
+        expect(find("#homeHold")).to_have_text("30 s")
+        expect(find("#homeReadings b")).to_have_text(["83 / 100", "95 / 100", "-54 dBm", "20 Hz", "2", "1"])
+        expect(find("#homeChannel")).to_have_text("6")
+        expect(find('[data-home-page="0"]')).to_have_attribute("aria-pressed", "true")
+        for field in ("pin", "controller"):
+            assert home[field] not in page.content()
+        for width in (320, 390, 1440):
+            capture(f"apple-settings-{width}", width)
+            assert find("#appleHome").evaluate("el => el.scrollWidth <= el.clientWidth")
+        assert len(posts) == before
+
+        # Only the changed field is posted. External updates must not echo writes.
+        for key in ("alerts", "filter", "display", "rotate"):
+            selector = f'[data-home-key="{key}"]'
+            toggle = find(selector)
+            expect(toggle).to_be_visible()
+            original = home[key]
+            expect(toggle).to_have_attribute("aria-checked", json.dumps(original))
+            submit(selector, "homekit", {key: not original})
+            assert posts[-1][1][key] is (not original)
+            home[key] = not original
+            update()
+            expect(toggle).to_have_attribute("aria-checked", json.dumps(not original))
+            if key == "alerts":
+                expect(find("#homeSignal")).to_contain_text("paused")
+                expect(find("#appleHome dd")).to_have_text(["—"] * 4)
+                expect(find("#homeActivity")).to_have_text("83 / 100")
+            home[key] = original
+            update()
+            expect(toggle).to_have_attribute("aria-checked", json.dumps(original))
+        assert len(posts) == before + 4
+
+        for selector, key, value in (("#homeInterval", "rotateSeconds", 25),
+                                     ("#homeThreshold", "strongThreshold", 82)):
+            slider = find(selector)
+            expect(slider).to_be_visible()
+            expect(slider).to_have_value(str(home[key]))
+            before = len(posts)
+            slider.evaluate("(el, n) => { el.value = n; }", value)
+            slider.dispatch_event("input")
+            expect(find(selector + "Value")).to_contain_text(str(value))
+            update(activity=value)
+            expect(find("#homeActivity")).to_contain_text(str(value))
+            expect(slider).to_have_value(str(value))
+            assert len(posts) == before
+            with page.expect_response("**/api/homekit"):
+                slider.dispatch_event("change")
+            assert posts[before:] == [("/api/homekit", {key: value})]
+            home[key] = value
+            update()
+            expect(slider).to_have_value(str(value))
+
+        submit('[data-home-page="2"]', "homekit", {"page": 2})
+        home.update(page=2, rotate=False)
+        update()
+        expect(find('[data-home-page="2"]')).to_have_attribute("aria-pressed", "true")
+        expect(find('[data-home-page="0"]')).to_have_attribute("aria-pressed", "false")
+        expect(find('[data-home-key="rotate"]')).to_have_attribute("aria-checked", "false")
+        before = len(posts)
+        page.click("#homeCalibrate")
+        expect(find("#modal")).to_be_visible()
+        page.click("#cancel")
+        page.click("#homeCalibrate")
+        expect(find("#modal")).to_be_visible()
+        assert len(posts) == before
+        submit("#confirm", "homekit", {"calibrate": True})
+        home.update(calibrating=True, valid=False)
+        update(state="calibrating")
+        expect(find("#homeCalibrate")).to_be_disabled()
+        expect(find("#homeSignal")).to_contain_text("Calibrating")
+
+        # The C3 keeps ordinary controls but has no selectable display pages.
+        home.update(page=-1, valid=True, calibrating=False, strong=False, changed=False)
+        update(board="ESP32-C3", state="idle")
+        expect(find("#homePages")).to_be_hidden()
+        expect(find("#homeInterval")).to_be_hidden()
+        expect(find('[data-home-key="rotate"]')).to_be_hidden()
+        expect(find('[data-home-key="display"]')).to_be_visible()
+        expect(find("#homeCalibrate")).to_be_enabled()
+        expect(find("#homeThreshold")).to_be_visible()
+        expect(find("#homeStrong")).to_have_text("Clear")
+        expect(find("#homeChange")).to_have_text("Closed")
+        capture("apple-c3", 390)
+        del status["homekit"]
+        update(state="idle")
+        expect(find("#appleHome")).to_be_hidden()
+        expect(find("#homeJump")).to_be_hidden()
+        navigate("overview")
+        expect(find("#homeShortcut")).to_be_hidden()
         navigate("training")
         count = len(posts)
         page.click("#resetExamples")

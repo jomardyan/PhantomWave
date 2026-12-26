@@ -10,6 +10,7 @@ typedef struct {
     ttgo_page_t page;
     ttgo_setup_t setup;
     char hotspot[33], ip[16];
+    char homekit[11]; // Temporary on-device overlay. Empty restores the current page.
     int8_t rssi;
     uint8_t channel;
     bool calibrating;

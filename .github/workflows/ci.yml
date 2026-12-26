@@ -24,7 +24,7 @@ jobs:
       - name: Test detector, recognition, event logging and Signal Lab
         shell: bash
         run: |
-          for module in detector pattern activity_log signatures lab cpu_meter csi_format sensor_config sensor_decode oled_screen ttgo_screen; do
+          for module in detector pattern activity_log signatures lab cpu_meter csi_format sensor_config sensor_decode oled_screen ttgo_screen home_events home_settings; do
             cc -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src \
               "tests/${module}_test.c" "firmware/src/${module}.c" -lm \
               -o "$RUNNER_TEMP/${module}_test"
@@ -40,10 +40,19 @@ jobs:
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - name: Test USB setup and firmware installer without hardware
         run: python -B -m unittest discover -s tests -p 'test_*.py'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Test the optional Matter companion on a simulated network
+        working-directory: tools/matter
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm test
       - name: Build dashboard and test preview, device controls and Wi-Fi setup
         run: |
           python tools/pack.py
           python tests/dashboard_test.py
+          python tests/appearance_test.py
           python tests/advanced_ui_test.py
           python tests/portal_test.py
           python tests/help_ui_test.py
@@ -62,24 +71,46 @@ jobs:
       fail-fast: false
       matrix:
         target: [esp32s3, esp32, esp32s2, esp32c3, esp32c6, ttgo]
+        include:
+          - target: ttgo-homekit
+            chip: esp32
+            defaults: sdkconfig.defaults;ttgo.defaults;homekit.defaults
+          - target: c3-homekit
+            chip: esp32c3
+            defaults: sdkconfig.defaults;homekit.defaults
     env:
-      IDF_TARGET: ${{ matrix.target == 'ttgo' && 'esp32' || matrix.target }}
-      SDKCONFIG_DEFAULTS: ${{ matrix.target == 'ttgo' && 'sdkconfig.defaults;ttgo.defaults' || 'sdkconfig.defaults' }}
+      IDF_TARGET: ${{ matrix.chip || matrix.target == 'ttgo' && 'esp32' || matrix.target }}
+      SDKCONFIG_DEFAULTS: ${{ matrix.defaults || matrix.target == 'ttgo' && 'sdkconfig.defaults;ttgo.defaults' || 'sdkconfig.defaults' }}
     steps:
       - uses: actions/checkout@v6
         with:
+          persist-credentials: false
+      - name: Get the optional HomeKit SDK
+        if: endsWith(matrix.target, '-homekit')
+        uses: actions/checkout@v6
+        with:
+          repository: espressif/esp-homekit-sdk
+          ref: 7aba0cf7804daf427142bc9be2f8285dc8f6491a
+          path: homekit-sdk
           persist-credentials: false
       - name: Generate the embedded dashboard
         run: python3 tools/pack.py
       - name: Build firmware in Espressif's toolchain image
         run: |
-          docker run --rm --env IDF_TARGET --env SDKCONFIG_DEFAULTS \
+          extra=()
+          if [[ "${{ matrix.target }}" == *-homekit ]]; then
+            extra=(--volume "$GITHUB_WORKSPACE/homekit-sdk:/homekit-sdk" --env RADAR_HOMEKIT_PATH=/homekit-sdk)
+          fi
+          docker run --rm --env IDF_TARGET --env SDKCONFIG_DEFAULTS "${extra[@]}" \
             --volume "$GITHUB_WORKSPACE/firmware:/project" --workdir /project \
             espressif/idf:v5.5 idf.py build
       - name: Check flash layout, target, version and embedded dashboard
         run: |
           python3 tools/release.py --check-only --"$IDF_TARGET" firmware/build
-          if [ "${{ matrix.target }}" = ttgo ]; then
+          if [[ "${{ matrix.target }}" == ttgo* ]]; then
             grep -q '^CONFIG_RADAR_TTGO_DISPLAY=y' firmware/sdkconfig
             grep -aq 'ST7789 240x135 ready' firmware/build/lolisoft_radar.bin
+          fi
+          if [[ "${{ matrix.target }}" == *-homekit ]]; then
+            grep -aq 'Apple Home motion sensor ready' firmware/build/lolisoft_radar.bin
           fi

@@ -2,6 +2,9 @@
 #include "provision.h"
 #include "portal.h"
 #include "radar_mqtt.h"
+#ifdef RADAR_HOMEKIT
+#include "radar_homekit.h"
+#endif
 #include "radar_led.h"
 #if CONFIG_RADAR_C3_OLED
 #include "radar_oled.h"
@@ -400,6 +403,17 @@ static void sensor_task(void *arg)
         uint32_t serial = gesture_serial;
         unsigned slot = gesture_slot;
         int rssi = status.rssi;
+#ifdef RADAR_HOMEKIT
+        home_sample_t home = {
+            .linked = status.ip[0] != 0, .valid = r.online && r.calibrated && !r.gap_reset,
+            .motion = r.motion, .alert = alert, .hold = status.hold,
+            .changed = r.changed, .activity = r.activity, .quality = r.quality,
+            .calibrating = !strcmp(status.state, "calibrating"),
+            .channel = status.channel, .rssi = status.rssi, .rate = (uint16_t)(r.rate_hz + 0.5f),
+            .motions = status.log.motion_count, .changes = status.log.change_count,
+            .slot = slot, .serial = serial, .gesture_until = gesture_until, .at = status.uptime
+        };
+#endif
         uint32_t now = (uint32_t)status.uptime;
         xSemaphoreGive(model_lock);
         if (now - led_at >= 100) {
@@ -409,6 +423,9 @@ static void sensor_task(void *arg)
         }
         if (now - published >= 250) {
             published = now;
+#ifdef RADAR_HOMEKIT
+            radar_homekit_update(&home);
+#endif
             radar_mqtt_update(r.online && r.calibrated, r.motion, r.presence, r.changed,
                               r.activity, rssi, r.quality, r.scene_score, match, alert, serial, slot);
         }
@@ -463,15 +480,33 @@ void radar_ttgo_snapshot(ttgo_view_t *view)
 }
 #endif
 
-void radar_calibrate(void)
+static void calibrate_locked(void)
 {
-    xSemaphoreTake(model_lock, portMAX_DELAY);
     cancel_capture("cancelled");
     detector_calibrate(&detector);
     calibration_grace = now_ms() + 1200;
     refresh();
+}
+
+void radar_calibrate(void)
+{
+    xSemaphoreTake(model_lock, portMAX_DELAY);
+    calibrate_locked();
     xSemaphoreGive(model_lock);
 }
+
+#ifdef RADAR_HOMEKIT
+bool radar_try_calibrate(void)
+{
+    xSemaphoreTake(model_lock, portMAX_DELAY);
+    bool available = status.ip[0] && status.reading.online && status.reading.calibrated &&
+                     !status.saving && !sig_saving && !sig.status.busy && !prepare &&
+                     !matcher.status.recording && !status.stealth.active;
+    if (available) calibrate_locked();
+    xSemaphoreGive(model_lock);
+    return available;
+}
+#endif
 
 static void load_settings(void)
 {
@@ -639,6 +674,9 @@ void app_main(void)
     ESP_ERROR_CHECK(esp_wifi_set_csi(true));
     portal_init();
     sensors_init();
+#ifdef RADAR_HOMEKIT
+    radar_homekit_start();
+#endif
     radar_http_start();
 #if CONFIG_RADAR_TTGO_DISPLAY
     radar_ttgo_start();

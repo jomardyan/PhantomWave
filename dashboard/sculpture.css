@@ -1,22 +1,22 @@
 .rv-root{min-width:0}
 .rv-root button{font-size:13px;font-weight:625}
 .rv-root .btn{min-width:0;padding:0 14px;min-height:40px}
-.rv-root .btn[aria-pressed=true]:not(.primary){background:#133732;border-color:#23524a;color:var(--green)}
+.rv-root .btn[aria-pressed=true]:not(.primary){background:color-mix(in srgb,var(--green) 9%,var(--panel));border-color:color-mix(in srgb,var(--green) 54%,var(--line));color:var(--green)}
 .rv-root .rv-note,.rv-root .rv-tools p{font-size:13px;color:var(--muted);line-height:1.55}
 .rv-root .rv-note{margin-top:13px}
-.rv-root .rv-viewport{background:#0d141d}
+.rv-root .rv-viewport{background:var(--panel)}
 .rv-root .rv-styles{padding:10px 12px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;border-bottom:1px solid var(--line)}
-.rv-root .rv-styles button{min-height:42px;text-align:center;gap:8px;color:#95a9bb;border-radius:10px;padding:4px 8px;line-height:1.2}
-.rv-root .rv-styles button[aria-pressed=true]{color:white;background:#1a2934;box-shadow:inset 0 0 0 1px #334656}
-.rv-root .rv-styles i,.rv-root .rv-overlay i{height:8px;width:8px;flex-shrink:0;border-radius:50%;background:var(--swatch);box-shadow:0 0 12px var(--swatch);display:inline-block}
-.rv-root .rv-styles button:hover,.rv-root .rv-patterns button:hover{color:white;background:#13202c}
-.rv-root .rv-stage,.rv-root .rv-paper{position:relative;isolation:isolate;min-width:0;background:#050b14;overflow:hidden}
+.rv-root .rv-styles button{min-height:42px;text-align:center;gap:8px;color:var(--muted);border-radius:10px;padding:4px 8px;line-height:1.2}
+.rv-root .rv-styles button[aria-pressed=true]{color:var(--text);background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
+.rv-root .rv-styles i,.rv-root .rv-overlay i{height:8px;width:8px;flex-shrink:0;border-radius:50%;background:var(--swatch);box-shadow:0 0 0 1px color-mix(in srgb,var(--text) 20%,transparent);display:inline-block}
+.rv-root .rv-styles button:hover,.rv-root .rv-patterns button:hover{color:var(--text);background:var(--soft)}
+.rv-root .rv-stage,.rv-root .rv-paper{--pale:#d8e6f4;position:relative;isolation:isolate;min-width:0;background:#050b14;overflow:hidden}
 .rv-root .rv-stage{height:clamp(390px,44vw,580px);background:radial-gradient(ellipse at 50% 54%,#142239,#070d17 69%);--rv-tone:#3fffb2}
 .rv-root .rv-stage:before{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 50% 54%,color-mix(in srgb,var(--rv-tone) 10%,#142139),#070d17 75%)}
 .rv-root .rv-stage canvas,.rv-root .rv-paper canvas{position:absolute;inset:0;width:100%;height:100%}
 .rv-root .rv-stage canvas{cursor:grab;touch-action:none;outline-offset:-3px}
 .rv-root .rv-stage canvas:active{cursor:grabbing}
-.rv-root .rv-overlay,.rv-root .rv-legend,.rv-root .rv-stats{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:#afc4db;font-variant-numeric:tabular-nums}
+.rv-root .rv-overlay,.rv-root .rv-legend,.rv-root .rv-stats{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:#ccdeef;font-variant-numeric:tabular-nums}
 .rv-root .rv-overlay,.rv-root .rv-legend{position:absolute;right:22px;left:22px;pointer-events:none;text-shadow:0 1px 5px #000;z-index:2}
 .rv-root .rv-overlay{top:18px}
 .rv-root .rv-legend{bottom:18px}
@@ -36,11 +36,11 @@
 .rv-root .rv-tools{padding:24px;border-left:1px solid var(--line);display:flex;flex-direction:column;justify-content:center;gap:14px;min-width:0}
 .rv-root .rv-tools h2{font-size:21px}
 .rv-root .rv-tools fieldset{margin:0;padding:0;border:none;min-width:0}
-.rv-root .rv-tools legend{font-weight:620;font-size:13px;margin:0 0 8px;padding:0;color:#dbe5ed}
+.rv-root .rv-tools legend{font-weight:620;font-size:13px;margin:0 0 8px;padding:0;color:var(--text)}
 .rv-root .rv-tools legend span{color:var(--muted);margin-left:7px;font-weight:500}
 .rv-root .rv-patterns,.rv-root .rv-acquire,.rv-root .rv-swatches{display:flex;align-items:center;gap:6px;min-width:0}
-.rv-root .rv-patterns button,.rv-root .rv-swatches button{border:1px solid #2e414e;border-radius:9px;min-width:0;flex:1;background:#0b141f;color:var(--pale);padding:4px;font-size:12px;line-height:1.25;min-height:41px}
-.rv-root .rv-patterns button[aria-pressed=true],.rv-root .rv-swatches button[aria-pressed=true]{color:var(--green);border-color:#41b89b;background:#12322d}
+.rv-root .rv-patterns button,.rv-root .rv-swatches button{border:1px solid var(--line);border-radius:9px;min-width:0;flex:1;background:var(--soft);color:var(--pale);padding:4px;font-size:12px;line-height:1.25;min-height:41px}
+.rv-root .rv-patterns button[aria-pressed=true],.rv-root .rv-swatches button[aria-pressed=true]{color:var(--green);border-color:var(--green);background:color-mix(in srgb,var(--green) 9%,var(--panel))}
 .rv-root .rv-swatches button{min-height:35px}
 .rv-root .rv-swatches i{width:100%;height:24px;border-radius:5px}
 .rv-root .rv-tools .rv-acquire{margin-top:4px}
