@@ -107,6 +107,7 @@ def mock(page):
                  channel=1, quality=95, threshold=38, sensitivity=65, hold=30, presence=False,
                  unstable=False, events=[], hotspot="")
     modules, reads, writes = [], [], []
+    hardware = dict(board="ESP32", pins=[4, 21, 22, 32], adc=[32, 34])
     missing = False
 
     def handle(route):
@@ -122,13 +123,14 @@ def mock(page):
             writes.append(req.post_data_json)
             if len(writes) == 1:
                 return route.fulfill(status=409, json=dict(ok=False, error="GPIO already in use"))
+            modules[:] = [m for m in modules if m["slot"] != writes[-1]["slot"]]
             modules.append(dict(**writes[-1], state="waiting", at=0, values=[]))
             return route.fulfill(json=dict(ok=True))
         reads.append(state["uptime"])
         if missing:
             return route.fulfill(status=503, body="Unavailable")
-        return route.fulfill(json=dict(board="ESP32", session=state["session"], uptime=state["uptime"],
-                                       pins=[4, 21, 22, 32], adc=[32, 34], modules=modules))
+        return route.fulfill(json=dict(**hardware, session=state["session"], uptime=state["uptime"],
+                                       modules=modules))
 
     page.context.route("**/*", handle)
     page.context.route_web_socket("**/*", lambda ws: ws.send(json.dumps(state)))
@@ -180,6 +182,64 @@ def mock(page):
     count = len(reads)
     page.wait_for_timeout(1450)
     assert len(reads) == count and len(writes) == 2
+
+    hardware.update(board="ESP32-C3", pins=[1, 3, 4, 5, 6, 7, 10], adc=[1, 3, 4],
+                    oled=dict(pin=5, pin2=6, address=60))
+    state.update(board="ESP32-C3", session=17)
+    modules.clear()
+    page.click('nav a[href="#sensors"]')
+    expect(loc("#sensorStart")).to_be_visible()
+    for pin, role in (("5", "SDA"), ("6", "SCL")):
+        page.click(f'[data-pin="{pin}"]')
+        expect(loc("#sensorPinInfo")).to_contain_text(role + " · OLED")
+        expect(loc("#sensorUsePin")).to_be_hidden()
+    page.click("#sensorAdd")
+    expect(loc("#sensorPin")).to_have_value("5")
+    expect(loc("#sensorPin2")).to_have_value("6")
+    page.select_option("#sensorPin", "3")
+    expect(loc("#sensorError")).to_contain_text("Share the I²C bus")
+    page.select_option("#sensorType", "output")
+    for pin in ("5", "6"):
+        page.select_option("#sensorPin", pin)
+        expect(loc("#sensorError")).to_contain_text("in use by OLED")
+        expect(loc("#sensorSave")).to_be_disabled()
+    page.select_option("#sensorType", "bme280")
+    page.click("#sensorSave")
+    expect(loc("#sensorCount")).to_have_text("1 of 6")
+    assert writes[-1]["slot"] == 1 and (writes[-1]["pin"], writes[-1]["pin2"]) == (5, 6)
+    page.click('[data-pin="5"]')
+    expect(loc("#sensorPinInfo")).to_contain_text("OLED")
+    expect(loc("#sensorPinInfo")).to_contain_text("BME280")
+    page.click("#sensorUsePin")
+    expect(loc("#sensorEditorTitle")).to_have_text("Edit module")
+    expect(loc("#sensorType")).to_have_value("bme280")
+    page.click("#sensorCancel")
+
+    # A TTGO can retain disabled slots from a standard ESP32 build.
+    hardware.pop("oled")
+    hardware.update(board="ESP32", pins=[21, 22, 25, 26, 27, 32, 33], adc=[32, 33, 36, 39])
+    state.update(board="ESP32", session=18)
+    modules[0].update(pin=21, pin2=18, enabled=False, state="disabled")
+    modules.append(dict(modules[0], slot=2, name="Basil", type="soil", pin=34, pin2=0, address=0))
+    expect(loc("#sensorNotice")).to_contain_text("Disabled")
+    expect(loc('[data-pin="18"], [data-pin="34"]')).to_have_count(0)
+    page.click("#sensorEdit")
+    expect(loc("#sensorPin")).to_have_value("21")
+    expect(loc("#sensorPin2 option:checked")).to_have_text("GPIO 18 · unavailable")
+    expect(loc("#sensorPin2 option:checked")).to_be_disabled()
+    expect(loc("#sensorSave")).to_be_disabled()
+    page.check("#sensorEnabled")
+    expect(loc("#sensorError")).to_contain_text("unavailable")
+    page.select_option("#sensorPin2", "22")
+    page.click("#sensorSave")
+    expect(loc("#sensorNotice")).to_contain_text("Waiting")
+    assert writes[-1]["enabled"] and (writes[-1]["pin"], writes[-1]["pin2"]) == (21, 22)
+    page.click('[data-slot="2"]')
+    page.click("#sensorEdit")
+    expect(loc("#sensorPin option:checked")).to_have_text("GPIO 34 · unavailable")
+    expect(loc("#sensorSave")).to_be_disabled()
+    page.select_option("#sensorPin", "36")
+    expect(loc("#sensorSave")).to_be_enabled()
 
 
 def main():

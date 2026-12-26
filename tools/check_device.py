@@ -209,6 +209,9 @@ def validate_sensors(raw, status):
         check(isinstance(pins, list) and pins and all(integer(p, 1, 63) for p in pins)
               and len(set(pins)) == len(pins), f"Invalid GPIO list for {key}")
 
+    # TTGO identifies as ESP32, with a reduced pin map (sensor_board_ttgo).
+    ttgo = (sensors["board"] == "ESP32" and set(sensors["pins"]) == {21, 22, 25, 26, 27, 32, 33}
+            and set(sensors["adc"]) == {32, 33, 36, 39})
     channels = {"bme280": 3, "bmp280": 2, "sht31": 2, "bh1750": 1, "dht11": 2, "dht22": 2,
                 "ds18b20": 1, "pir": 1, "digital": 1, "output": 1, "analog": 1, "soil": 1}
     modules = sensors["modules"]
@@ -221,11 +224,16 @@ def validate_sensors(raw, status):
         kind, state, values = m["type"], m["state"], m["values"]
         analog = kind in ("analog", "soil")
         i2c = kind in ("bme280", "bmp280", "sht31", "bh1750")
+        pins, adc = sensors["pins"], sensors["adc"]
+        if ttgo and state == "disabled" and m["enabled"] is False:
+            # Retained slots can refer to pins from the standard ESP32 build.
+            pins = pins + [4, 18, 19, 23]
+            adc = adc + [34, 35]
         check(kind in channels and isinstance(m["name"], str) and m["name"].strip() and
               integer(m["interval"], 1, 60) and type(m["invert"]) is bool and
-              integer(m["pin"]) and m["pin"] in sensors["adc" if analog else "pins"] and
+              integer(m["pin"]) and m["pin"] in (adc if analog else pins) and
               integer(m["pin2"]) and integer(m["address"], 0, 127) and
-              (m["pin2"] in sensors["pins"] and m["pin2"] != m["pin"] and m["address"]
+              (m["pin2"] in pins and m["pin2"] != m["pin"] and m["address"]
                if i2c else m["pin2"] == m["address"] == 0),
               "Invalid sensor configuration")
         check(state in ("ok", "waiting", "disabled", "error") and

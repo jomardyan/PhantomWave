@@ -17,6 +17,14 @@ static const sensor_board_t boards[] = {
     {"ESP32-C6", RANGE(1,3) | RANGE(6,7) | RANGE(18,23), RANGE(1,3) | PIN(6)}
 };
 
+// TTGO T-Display v1.1 uses GPIO4/5/16/18/19/23 for the TFT, GPIO0/35
+// for buttons and GPIO14/34 for battery sensing. Keep only the standard
+// ESP32 choices also available on the headers of this board.
+const sensor_board_t sensor_board_ttgo = {
+    "ESP32", RANGE(21,22) | RANGE(25,27) | RANGE(32,33),
+    RANGE(32,33) | PIN(36) | PIN(39)
+};
+
 const sensor_board_t *sensor_board(const char *board)
 {
     for (unsigned i = 0; i < sizeof(boards) / sizeof(*boards); ++i)
@@ -69,10 +77,24 @@ bool sensor_config_valid(const sensor_board_t *board, const sensor_config_t *c)
     }
 }
 
-const char *sensor_conflict(const sensor_config_t slots[SENSOR_SLOTS])
+unsigned sensor_disable_unavailable(const sensor_board_t *board, sensor_config_t slots[SENSOR_SLOTS])
 {
+    unsigned disabled = 0;
     for (unsigned i = 0; i < SENSOR_SLOTS; ++i) {
-        const sensor_config_t *a = &slots[i];
+        if (slots[i].enabled && !sensor_config_valid(board, &slots[i])) {
+            slots[i].enabled = 0;
+            disabled |= 1u << i;
+        }
+    }
+    return disabled;
+}
+
+const char *sensor_conflict(const sensor_config_t slots[SENSOR_SLOTS],
+                            const sensor_config_t *onboard)
+{
+    // Include a fixed peripheral in validation without storing it in a user slot.
+    for (unsigned i = 0; i < SENSOR_SLOTS + (onboard != NULL); ++i) {
+        const sensor_config_t *a = i == SENSOR_SLOTS ? onboard : &slots[i];
         if (!a->enabled) continue;
         for (unsigned j = 0; j < i; ++j) {
             const sensor_config_t *b = &slots[j];

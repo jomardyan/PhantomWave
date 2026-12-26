@@ -19,6 +19,8 @@ window.SensorSetup=(()=>{
     output:{title:'Digital output',description:'LED or driver control',icon:'power',channels:['output'],binary:true,tip:'Use an LED with a resistor or a suitable driver. Saving or restarting sets this output to Off. Active low makes Off drive high. Anyone with LAN access can switch it.'}
   };
   const key=m=>m&&JSON.stringify([m.type,m.name,m.pin,m.pin2,m.address,m.interval,m.enabled,m.invert]);
+  // The onboard OLED shares the sensor bus without occupying a module slot.
+  const assignments=board=>board.oled?[{...board.oled,name:'OLED',enabled:true},...board.modules]:board.modules;
   const hex=n=>'0x'+n.toString(16).toUpperCase();
   const pins=m=>m.pin2?'SDA '+m.pin+' · SCL '+m.pin2+' · '+hex(m.address):'GPIO '+m.pin+(m.invert?' · Active low':'');
   let snapshot,submit,original,session,slot,model,preferred;
@@ -47,7 +49,9 @@ window.SensorSetup=(()=>{
       return 'The board or slot changed. Reopen this editor.';
     if(!m.name||!/^[a-z0-9 _-]{1,24}$/i.test(m.name))
       return 'Use letters A–Z, numbers, spaces, underscores or hyphens in the name.';
-    return conflict(m,board.modules);
+    if(!(model.adc?board.adc:board.pins).includes(m.pin)||(model.addresses&&!board.pins.includes(m.pin2)))
+      return 'Replace the unavailable GPIO before saving.';
+    return conflict(m,assignments(board));
   }
   function preview(){
     const m=config();
@@ -57,7 +61,7 @@ window.SensorSetup=(()=>{
     $('sensorSave').disabled=!!$('sensorError').textContent;
   }
   function populate(type,initial){
-    const board=snapshot(),other=board.modules.filter(m=>m.slot!==slot&&m.enabled);
+    const board=snapshot(),other=assignments(board).filter(m=>m.slot!==slot&&m.enabled);
     const busy=n=>other.some(m=>m.pin===n||m.pin2===n);
     const bus=other.find(m=>m.pin2);
     const name=$('sensorName');
@@ -67,11 +71,18 @@ window.SensorSetup=(()=>{
     const free=available.filter(n=>!busy(n));
     const sda=initial?.pin??(model.addresses?bus?.pin:undefined)??free.find(n=>n===preferred)??free[0]??available[0];
     const scl=initial?.pin2??bus?.pin2??free.find(n=>n!==sda)??available.find(n=>n!==sda);
-    const gpio=n=>new Option('GPIO '+n+(busy(n)?' · in use':''),n);
-    $('sensorPin').replaceChildren(...available.map(gpio));
-    $('sensorPin').value=sda;
-    $('sensorPin2').replaceChildren(...board.pins.map(gpio));
-    $('sensorPin2').value=scl;
+    function fillPins(select,choices,selected){
+      select.replaceChildren(...choices.map(n=>new Option('GPIO '+n+(busy(n)?' · in use':''),n)));
+      // Firmware can retain a disabled slot from another board variant.
+      if(selected&&!choices.includes(selected)){
+        const old=new Option('GPIO '+selected+' · unavailable',selected);
+        old.disabled=true;
+        select.add(old);
+      }
+      select.value=selected;
+    }
+    fillPins($('sensorPin'),available,sda);
+    fillPins($('sensorPin2'),board.pins,scl);
     $('sensorPinLabel').textContent=model.addresses?'SDA':model.adc?'ADC1 pin':'GPIO';
     $('sensorClock').hidden=$('sensorAddr').hidden=!model.addresses;
     if(model.addresses){
@@ -141,5 +152,5 @@ window.SensorSetup=(()=>{
         else save({slot,remove:true});
       });
   }
-  return {init,open,key,pins,models};
+  return {init,open,key,pins,models,assignments};
 })();

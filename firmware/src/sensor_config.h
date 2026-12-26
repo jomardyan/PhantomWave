@@ -24,8 +24,12 @@ typedef struct {
 } sensor_board_t;
 
 extern const char *const sensor_names[SENSOR_TYPES];
+extern const sensor_board_t sensor_board_ttgo;
 const sensor_board_t *sensor_board(const char *board);
 unsigned sensor_channels(unsigned type);
 bool sensor_config_valid(const sensor_board_t *board, const sensor_config_t *cfg);
+// Apply a narrower board profile to validated slots. Return a mask of disabled slots.
+unsigned sensor_disable_unavailable(const sensor_board_t *board, sensor_config_t slots[SENSOR_SLOTS]);
 // Check the full validated set, both after loading and before persisting.
-const char *sensor_conflict(const sensor_config_t slots[SENSOR_SLOTS]);
+const char *sensor_conflict(const sensor_config_t slots[SENSOR_SLOTS],
+                            const sensor_config_t *onboard);

@@ -20,11 +20,16 @@ Use a board with **at least 4 MiB of standard DIO flash**, a USB data cable and 
 | --- | --- | --- |
 | ESP32-S3, including WROOM-1 | `esp32s3` | Tested on hardware, including motion sensing, dashboard and onboard RGB |
 | Dual-core ESP32, including WROOM-32 | `esp32` | Built and image checked |
+| [TTGO T-Display V1.1](docs/GUIDE.md#ttgo-t-display-v11) | `esp32` with `ttgo.defaults` | Color display, page switching, Wi-Fi setup, live CSI and dashboard verified on hardware |
 | ESP32-S2 | `esp32s2` | Built and image checked |
-| ESP32-C3 | `esp32c3` | Built and image checked |
+| ESP32-C3, including [Super Mini OLED 0.42″](docs/GUIDE.md#esp32-c3-super-mini-oled) | `esp32c3` | Boot, setup hotspot and all four lines of the OLED setup screen verified on Super Mini |
 | ESP32-C6 | `esp32c6` | Experimental build verified. Requires 802.11n HT20 frames |
 
-Hardware testing so far covers the ESP32-S3 only. Its firmware drives an onboard WS2812-style RGB LED on GPIO48 or GPIO38. All five targets use the same dashboard. See [board compatibility](docs/GUIDE.md#board-compatibility) for the ESP32-C6 caveat and unsupported chips.
+Motion sensing has been tested on ESP32-S3 and TTGO T-Display V1.1 hardware. The ESP32-S3 firmware drives an onboard WS2812-style RGB LED on GPIO48 or GPIO38. All five targets use the same dashboard. See [board compatibility](docs/GUIDE.md#board-compatibility) for the ESP32-C6 caveat and unsupported chips.
+
+**ESP32-C3 Super Mini OLED** support is available in [builds from this source](#rebuild-from-source). The existing v3.4.0 release predates it. The C3 firmware checks for the 72×40 display on GPIO5 and GPIO6 at startup. It shows the setup network, dashboard IP, calibration progress, motion and signal strength.
+
+**TTGO T-Display V1.1** has a [separate build profile](docs/GUIDE.md#ttgo-t-display-v11) for its color screen and two buttons. It shows Wi-Fi setup, a live motion graph, a 24-band heatmap and event counts. The standard ESP32 image leaves the display off.
 
 ### Flash the ESP32 firmware
 

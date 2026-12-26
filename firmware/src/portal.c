@@ -18,7 +18,7 @@
 #include "freertos/task.h"
 
 typedef struct { char ssid[33], password[65]; } network_t;
-typedef enum { STA_DOWN, STA_JOINED, STA_GOT_IP, AP_STARTED } event_kind_t;
+typedef enum { STA_DOWN, STA_JOINED, STA_GOT_IP, AP_STARTED, AP_STOPPED } event_kind_t;
 typedef struct {
     event_kind_t kind;
     esp_netif_ip_info_t ip;
@@ -33,20 +33,28 @@ static network_t known, candidate;
 static portal_status_t view;
 static bool linked, associated;
 static enum { NORMAL, SWITCHING, TESTING, CONFIRMED } phase;
-static uint64_t retry_at, expires_at, test_deadline;
+static uint64_t retry_at, expires_at, test_deadline, dns_at;
 static const char *TAG = "setup";
 
 static uint64_t ms(void) { return esp_timer_get_time() / 1000; }
 
-void portal_status(portal_status_t *out)
+static bool read_status(portal_status_t *out, TickType_t wait)
 {
-    if (!lock) {
-        *out = (portal_status_t){0};
-        return;
-    }
-    xSemaphoreTake(lock, portMAX_DELAY);
+    if (!lock || xSemaphoreTake(lock, wait) != pdTRUE) return false;
     *out = view;
     xSemaphoreGive(lock);
+    return true;
+}
+
+void portal_status(portal_status_t *out)
+{
+    if (!read_status(out, portMAX_DELAY)) *out = (portal_status_t){0};
+}
+
+bool portal_try_status(portal_status_t *out)
+{
+    // Keep sampling external sensors during a synchronous Wi-Fi scan.
+    return read_status(out, 0);
 }
 
 bool portal_active(void)
@@ -127,6 +135,7 @@ static esp_err_t close_locked(void)
         return err;
     }
     view.active = false;
+    dns_at = 0;
     expires_at = 0;
     phase = NORMAL;
     if (!linked) retry_at = ms() + 700;
@@ -198,6 +207,8 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         event.kind = STA_DOWN;
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_START) {
         event.kind = AP_STARTED;
+    } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STOP) {
+        event.kind = AP_STOPPED;
     } else return;
     xQueueSend(events, &event, 0);
 }
@@ -205,7 +216,12 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 static void handle_event(const event_t *event)
 {
     if (event->kind == AP_STARTED) {
-        if (view.active) portal_dns_start();
+        // Applying the SSID just after enabling AP+STA can restart the AP.
+        // Let the interface settle before binding DNS to its lwIP index.
+        if (view.active) dns_at = ms() + 100;
+    } else if (event->kind == AP_STOPPED) {
+        dns_at = 0;
+        if (view.active) portal_dns_stop();
     } else if (event->kind == STA_DOWN) {
         linked = associated = false;
         radar_network_down();
@@ -255,6 +271,10 @@ static void worker(void *arg)
             triggered = true;
         }
         if (expires_at && now >= expires_at) close_locked();
+        if (dns_at && now >= dns_at) {
+            dns_at = 0;
+            if (view.active) portal_dns_start();
+        }
         if ((phase == SWITCHING || phase == TESTING) && now >= test_deadline) {
             discard_candidate();
         } else if (retry_at && now >= retry_at) {

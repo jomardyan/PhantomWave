@@ -24,7 +24,7 @@ jobs:
       - name: Test detector, recognition, event logging and Signal Lab
         shell: bash
         run: |
-          for module in detector pattern activity_log signatures lab cpu_meter csi_format sensor_config sensor_decode; do
+          for module in detector pattern activity_log signatures lab cpu_meter csi_format sensor_config sensor_decode oled_screen ttgo_screen; do
             cc -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src \
               "tests/${module}_test.c" "firmware/src/${module}.c" -lm \
               -o "$RUNNER_TEMP/${module}_test"
@@ -61,7 +61,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [esp32s3, esp32, esp32s2, esp32c3, esp32c6]
+        target: [esp32s3, esp32, esp32s2, esp32c3, esp32c6, ttgo]
+    env:
+      IDF_TARGET: ${{ matrix.target == 'ttgo' && 'esp32' || matrix.target }}
+      SDKCONFIG_DEFAULTS: ${{ matrix.target == 'ttgo' && 'sdkconfig.defaults;ttgo.defaults' || 'sdkconfig.defaults' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -69,11 +72,14 @@ jobs:
       - name: Generate the embedded dashboard
         run: python3 tools/pack.py
       - name: Build firmware in Espressif's toolchain image
-        env:
-          IDF_TARGET: ${{ matrix.target }}
         run: |
-          docker run --rm --env IDF_TARGET \
+          docker run --rm --env IDF_TARGET --env SDKCONFIG_DEFAULTS \
             --volume "$GITHUB_WORKSPACE/firmware:/project" --workdir /project \
             espressif/idf:v5.5 idf.py build
       - name: Check flash layout, target, version and embedded dashboard
-        run: python3 tools/release.py --check-only --${{ matrix.target }} firmware/build
+        run: |
+          python3 tools/release.py --check-only --"$IDF_TARGET" firmware/build
+          if [ "${{ matrix.target }}" = ttgo ]; then
+            grep -q '^CONFIG_RADAR_TTGO_DISPLAY=y' firmware/sdkconfig
+            grep -aq 'ST7789 240x135 ready' firmware/build/lolisoft_radar.bin
+          fi

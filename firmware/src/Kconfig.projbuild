@@ -1,0 +1,16 @@
+config RADAR_C3_OLED
+    bool "Detect the ESP32-C3 Super Mini 0.42 inch OLED"
+    depends on IDF_TARGET_ESP32C3
+    default y
+    help
+        Probe I2C address 0x3C on SDA GPIO5 and SCL GPIO6 at startup.
+        Disable this for other hardware using these lines or address.
+
+config RADAR_TTGO_DISPLAY
+    bool "LILYGO TTGO T-Display v1.1 (classic ESP32, 1.14 inch)"
+    depends on IDF_TARGET_ESP32
+    default n
+    help
+        Enable the ST7789 color display and buttons on the original T-Display.
+        Reserve the board's display, buttons and battery monitoring pins.
+        Leave disabled for general ESP32 boards.

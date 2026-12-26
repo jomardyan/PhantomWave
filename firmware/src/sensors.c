@@ -1,6 +1,9 @@
 #include "sensors.h"
 #include "sensor_drivers.h"
 #include "radar_target.h"
+#if CONFIG_RADAR_C3_OLED
+#include "radar_oled.h"
+#endif
 
 #include <inttypes.h>
 #include <math.h>
@@ -24,6 +27,7 @@ typedef struct {
 // The HTTP task is the sole command producer. It waits for acknowledgment
 // before returning to the client or reading the modified slot configuration.
 static const sensor_board_t *board;
+static const sensor_config_t *oled;
 static sensor_config_t slots[SENSOR_SLOTS];
 static reading_t readings[SENSOR_SLOTS];
 static portMUX_TYPE guard = portMUX_INITIALIZER_UNLOCKED;
@@ -53,7 +57,7 @@ static bool load_settings(void)
         if (!slots[i].type && !slots[i].enabled) continue;
         if (!sensor_config_valid(board, &slots[i])) return false;
     }
-    return !sensor_conflict(slots);
+    return !sensor_conflict(slots, NULL);
 }
 
 static esp_err_t save_settings(const sensor_config_t *updated)
@@ -133,6 +137,11 @@ static void sample(unsigned i, uint64_t now)
 
 static void sensor_worker(void *arg)
 {
+#if CONFIG_RADAR_C3_OLED
+    oled = radar_oled_init(slots);
+    uint64_t refresh_at = 0;
+    xSemaphoreGive(done);
+#endif
     for (;;) {
         uint64_t next = UINT64_MAX;
         for (unsigned i = 0; i < SENSOR_SLOTS; ++i) {
@@ -141,6 +150,13 @@ static void sensor_worker(void *arg)
             if (due[i] <= now) sample(i, now);
             if (due[i] < next) next = due[i];
         }
+#if CONFIG_RADAR_C3_OLED
+        if (oled) {
+            uint64_t now = now_ms();
+            if (refresh_at <= now) refresh_at = now + radar_oled_refresh();
+            if (refresh_at < next) next = refresh_at;
+        }
+#endif
         uint64_t now = now_ms();
         TickType_t wait = next == UINT64_MAX ? portMAX_DELAY :
                           next <= now ? 0 : pdMS_TO_TICKS(next - now) + 1;
@@ -155,6 +171,16 @@ void sensors_init(void)
 {
     board = sensor_board(RADAR_BOARD);
     if (!load_settings()) memset(slots, 0, sizeof(slots));
+#if CONFIG_RADAR_TTGO_DISPLAY
+    // Validate saved ESP32 records first, then keep conflicting slots editable
+    // but inactive. Never drive these pins, even to initialize an output to off.
+    board = &sensor_board_ttgo;
+    unsigned disabled = sensor_disable_unavailable(board, slots);
+    for (unsigned i = 0; i < SENSOR_SLOTS; ++i) {
+        if (disabled & (1u << i))
+            ESP_LOGW("sensors", "Slot %u disabled, GPIO unavailable on TTGO T-Display", i + 1);
+    }
+#endif
     request = xSemaphoreCreateBinary();
     done = xSemaphoreCreateBinary();
     if (!request || !done ||
@@ -164,7 +190,12 @@ void sensors_init(void)
         if (done) vSemaphoreDelete(done);
         request = done = NULL;
         ESP_LOGE("sensors", "Could not start sensor worker");
+        return;
     }
+#if CONFIG_RADAR_C3_OLED
+    // Publish the fixed pin assignment before starting the HTTP server.
+    xSemaphoreTake(done, portMAX_DELAY);
+#endif
 }
 
 static esp_err_t submit(unsigned slot, bool write, bool on)
@@ -191,7 +222,7 @@ esp_err_t sensors_set(unsigned slot, const sensor_config_t *cfg, const char **er
     sensor_config_t updated[SENSOR_SLOTS];
     memcpy(updated, slots, sizeof(slots));
     updated[slot] = cfg ? *cfg : (sensor_config_t){0};
-    *error = sensor_conflict(updated);
+    *error = sensor_conflict(updated, oled);
     if (*error) return ESP_ERR_INVALID_STATE;
     if (memcmp(slots, updated, sizeof(slots)) && save_settings(updated) != ESP_OK) {
         *error = "Could not save sensor settings";
@@ -241,6 +272,8 @@ size_t sensors_json(char *buf, size_t capacity, uint32_t session)
         }
         ADD("]");
     }
+    if (oled) ADD(",\"oled\":{\"pin\":%u,\"pin2\":%u,\"address\":%u}",
+                  oled->pin, oled->scl, oled->address);
     ADD(",\"modules\":[");
     bool first = true;
     for (unsigned i = 0; i < SENSOR_SLOTS; ++i) {

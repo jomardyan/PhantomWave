@@ -2,7 +2,6 @@
 #include "sensor_decode.h"
 
 #include "driver/gpio.h"
-#include "driver/i2c_master.h"
 #include "driver/rmt_rx.h"
 #include "esp_adc/adc_oneshot.h"
 #include "esp_rom_sys.h"
@@ -55,7 +54,8 @@ void sensor_driver_release(unsigned slot)
     *d = (driver_t){0};
 }
 
-static esp_err_t open_bus_device(driver_t *d, const sensor_config_t *cfg)
+esp_err_t sensor_i2c_attach(const sensor_config_t *cfg, i2c_master_dev_handle_t *device,
+                            bool onboard)
 {
     if (!bus) {
         const i2c_master_bus_config_t config = {
@@ -65,10 +65,12 @@ static esp_err_t open_bus_device(driver_t *d, const sensor_config_t *cfg)
         esp_err_t err = i2c_new_master_bus(&config, &bus);
         if (err != ESP_OK) return err;
     }
-    const i2c_device_config_t device = {
-        .dev_addr_length = I2C_ADDR_BIT_LEN_7, .device_address = cfg->address, .scl_speed_hz = 100000
+    const i2c_device_config_t config = {
+        .dev_addr_length = I2C_ADDR_BIT_LEN_7, .device_address = cfg->address,
+        .scl_speed_hz = onboard ? 400000 : 100000
     };
-    esp_err_t err = i2c_master_bus_add_device(bus, &device, &d->device);
+    esp_err_t err = onboard ? i2c_master_probe(bus, cfg->address, I2C_TIMEOUT_MS) : ESP_OK;
+    if (err == ESP_OK) err = i2c_master_bus_add_device(bus, &config, device);
     if (err == ESP_OK) ++bus_users;
     else if (!bus_users) {
         i2c_del_master_bus(bus);
@@ -104,7 +106,7 @@ static esp_err_t open_driver(driver_t *d, const sensor_config_t *cfg)
     if (d->type) return ESP_OK;
     esp_err_t err;
     if (cfg->scl) {
-        err = open_bus_device(d, cfg);
+        err = sensor_i2c_attach(cfg, &d->device, false);
     } else if (cfg->type == SENSOR_ANALOG || cfg->type == SENSOR_SOIL) {
         err = open_adc(d, cfg->pin);
     } else if (cfg->type == SENSOR_PIR || cfg->type == SENSOR_DIGITAL) {

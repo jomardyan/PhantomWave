@@ -48,6 +48,10 @@ Event `type` pairs are `motion` / `idle`, `changed` / `restored`, `calibrating` 
 
 Run `curl http://radar.local/api/sensors` on the board’s LAN. The snapshot contains `board`, boot `session`, `uptime` in milliseconds, eligible digital GPIO numbers in `pins`, eligible ADC1 GPIO numbers in `adc` and a `modules` array. The arrays describe chip capabilities. Check the [board wiring](GUIDE.md#connect-sensors-and-configure-gpio) and other enabled modules before assigning pins. A fresh board returns an empty `modules` array.
 
+When the [ESP32-C3 OLED](GUIDE.md#esp32-c3-super-mini-oled) is detected at boot, the snapshot also contains `"oled":{"pin":5,"pin2":6,"address":60}`. This fixed assignment is separate from the six slots. Enabled I²C modules must share SDA 5 and SCL 6 and use a different address. Other enabled modules cannot use either pin.
+
+The [TTGO T-Display profile](GUIDE.md#ttgo-t-display-v11) reports `"board":"ESP32"`. Use the returned `pins` and `adc` arrays for pin selection. They exclude the screen, buttons and battery circuit. A disabled module from a previous build can still list an unavailable pin. Choose a supported pin before saving it again.
+
 Each module contains the saved settings plus `state`, `at` and `values`. Use `values` only when `state` is `ok`. The states `waiting`, `disabled` and `error` return an empty array. The last sample attempt time `at` uses milliseconds since boot, with zero for waiting or disabled. Compute sample age as `uptime - at`. To chart readings, deduplicate by session, slot and sample time. Start a new series after a reboot or configuration change. The board keeps only the latest reading for each module, separate from `/api/history` and `/ws`.
 
 | `type` | `address` in JSON | `values` in order |

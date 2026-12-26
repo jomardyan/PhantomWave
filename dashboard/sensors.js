@@ -1,6 +1,6 @@
 'use strict';
 window.SensorView=(()=>{
-  const {models,key,pins}=SensorSetup;
+  const {models,key,pins,assignments}=SensorSetup;
   const fields={
     temperature:['Temperature','°C','#4deabe'], humidity:['Humidity','%','#6bbaff'],
     pressure:['Pressure','hPa','#b19cff'], light:['Light','lx','#f8bc6a'],
@@ -91,7 +91,8 @@ window.SensorView=(()=>{
         if(m.slot===slot){channel=0;cursor=null;}
       }
     }
-    const changed=!board||reset||board.modules.map(key).join('|')!==next.modules.map(key).join('|')||
+    const changed=!board||reset||key(board.oled)!==key(next.oled)||
+      board.modules.map(key).join('|')!==next.modules.map(key).join('|')||
       board.modules.some((m,i)=>m.slot!==next.modules[i]?.slot);
     board=next;
     lastRead=Date.now();
@@ -185,17 +186,18 @@ window.SensorView=(()=>{
       write('sensorPinInfo','Select a pin to check its role. Only supported GPIOs are shown.');
       return;
     }
-    const owners=board.modules.filter(m=>m.enabled&&(m.pin===n||m.pin2===n));
+    const owners=assignments(board).filter(m=>m.enabled&&(m.pin===n||m.pin2===n));
+    const editable=owners.filter(m=>m.slot);
     const role=owners.map(m=>(m.pin2?(n===m.pin?'SDA':'SCL')+' · ':'')+m.name).join(', ');
     write('sensorPinInfo','GPIO '+n+' · '+(role||'Available')+(board.adc.includes(n)?' · ADC1':'')+(!board.pins.includes(n)?' only':''));
     if(!owners.length&&board.modules.length<6){
       use.hidden=false;
       use.textContent='Use GPIO '+n;
       use.onclick=()=>SensorSetup.open(board.adc.includes(n)?'analog':'digital',undefined,n);
-    }else if(owners.length===1){
+    }else if(editable.length===1){
       use.hidden=false;
       use.textContent='Edit module';
-      use.onclick=()=>SensorSetup.open(owners[0].type,owners[0]);
+      use.onclick=()=>SensorSetup.open(editable[0].type,editable[0]);
     }
   }
   function layout(){
@@ -217,10 +219,11 @@ window.SensorView=(()=>{
       $('sensorList').append(b);
     }
     const all=[...new Set([...board.pins,...board.adc])].sort((a,b)=>a-b);
+    const assigned=assignments(board).filter(m=>m.enabled);
     inspectedPin=null;
     $('sensorPins').replaceChildren();
     for(const n of all){
-      const m=board.modules.find(m=>m.enabled&&(m.pin===n||m.pin2===n));
+      const m=assigned.find(m=>m.pin===n||m.pin2===n);
       const b=document.createElement('button');
       let role='Free';
       if(m?.pin2)role=m.pin===n?'SDA':'SCL';

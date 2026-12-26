@@ -53,6 +53,26 @@ class SensorTests(unittest.TestCase):
                 with self.subTest(kind=kind, value=value), self.assertRaises(ValueError):
                     self.validate(modules=[dict(module, values=[value])])
 
+    def test_ttgo_retained_slots(self):
+        self.status.update(board="ESP32")
+        self.sample.update(board="ESP32", pins=[21, 22, 25, 26, 27, 32, 33], adc=[32, 33, 36, 39])
+        bus = dict(self.module, enabled=False, state="disabled", at=0, values=[], pin=18, pin2=19)
+        output = dict(bus, slot=2, type="output", pin=4, pin2=0, address=0)
+        soil = dict(output, slot=3, type="soil", pin=34)
+        self.validate(modules=[bus, output, soil, dict(self.module, slot=4, pin=21, pin2=22)])
+        self.validate(modules=[dict(bus, pin=21, pin2=23), dict(soil, pin=35)])
+        for module in (dict(bus, pin=21, enabled=True, state="waiting"),
+                       dict(output, enabled=True, state="waiting"),
+                       dict(soil, enabled=True, state="waiting"),
+                       dict(bus, pin2=34), dict(output, pin=5), dict(soil, pin=18)):
+            with self.subTest(module=module), self.assertRaises(ValueError):
+                self.validate(modules=[module])
+        with self.assertRaises(ValueError):
+            self.validate(pins=[21, 22], modules=[output])
+        self.status.update(board="ESP32-S3")
+        with self.assertRaises(ValueError):
+            self.validate(board="ESP32-S3", modules=[output])
+
     def test_read_only_version_gate(self):
         opener = Mock()
         origin = "http://example.invalid"

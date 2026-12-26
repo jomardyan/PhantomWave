@@ -12,6 +12,7 @@ typedef struct {
 void portal_init(void);
 bool portal_active(void);
 void portal_status(portal_status_t *out);
+bool portal_try_status(portal_status_t *out);
 esp_err_t portal_open(void);
 esp_err_t portal_close(void);
 esp_err_t portal_join(const char *ssid, const char *password);

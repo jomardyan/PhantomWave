@@ -103,6 +103,8 @@ void portal_dns_start(void)
     if (request.index <= 0 || tcpip_callback_wait(start_on_lwip, &request) != ERR_OK ||
         !request.running) {
         ESP_LOGW("portal_dns", "Captive DNS unavailable. Open http://192.168.4.1/ directly.");
+    } else {
+        ESP_LOGI("portal_dns", "Setup DNS ready on AP interface %d", request.index);
     }
 }
 

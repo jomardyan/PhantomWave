@@ -3,6 +3,11 @@
 #include "portal.h"
 #include "radar_mqtt.h"
 #include "radar_led.h"
+#if CONFIG_RADAR_C3_OLED
+#include "radar_oled.h"
+#elif CONFIG_RADAR_TTGO_DISPLAY
+#include "radar_ttgo.h"
+#endif
 #include "sensors.h"
 #include "csi_format.h"
 
@@ -420,6 +425,44 @@ void radar_snapshot(radar_status_t *out)
     xSemaphoreGive(model_lock);
 }
 
+#if CONFIG_RADAR_C3_OLED
+// Leave the event and spectrum buffers out of the module worker's stack.
+void radar_oled_snapshot(oled_view_t *view)
+{
+    xSemaphoreTake(model_lock, portMAX_DELAY);
+    view->reading = status.reading;
+    view->rssi = status.rssi;
+    memcpy(view->ip, status.ip, sizeof(view->ip));
+    view->calibrating = !strcmp(status.state, "calibrating");
+    xSemaphoreGive(model_lock);
+}
+#elif CONFIG_RADAR_TTGO_DISPLAY
+void radar_ttgo_snapshot(ttgo_view_t *view)
+{
+    _Static_assert(TTGO_POINTS == RADAR_TRACE_SIZE, "Display uses one minute of history");
+    // Take one consistent sample for all strips. Release the lock before rendering.
+    xSemaphoreTake(model_lock, portMAX_DELAY);
+    view->reading = status.reading;
+    view->rssi = status.rssi;
+    view->channel = status.channel;
+    memcpy(view->ip, status.ip, sizeof(view->ip));
+    view->calibrating = !strcmp(status.state, "calibrating");
+    view->motions = status.log.motion_count;
+    view->changes = status.log.change_count;
+    unsigned oldest = (trace_next + TTGO_POINTS - trace_count) % TTGO_POINTS;
+    unsigned latest = (trace_next + TTGO_POINTS - 1) % TTGO_POINTS;
+    view->history_seconds = trace_count ? (trace[latest].at - trace[oldest].at + 500) / 1000 : 0;
+    memset(view->activity, -1, sizeof(view->activity));
+    for (unsigned i = TTGO_POINTS - trace_count; i < TTGO_POINTS; ++i) {
+        const trace_point_t *point = &trace[(trace_next + i) % TTGO_POINTS];
+        view->activity[i] = point->activity;
+        if (view->page == TTGO_HEAT)
+            memcpy(view->bands[i], point->bands, DETECTOR_BANDS);
+    }
+    xSemaphoreGive(model_lock);
+}
+#endif
+
 void radar_calibrate(void)
 {
     xSemaphoreTake(model_lock, portMAX_DELAY);
@@ -571,8 +614,6 @@ void app_main(void)
     ESP_ERROR_CHECK(esp_wifi_init(&wifi));
     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
-    sensors_init();
-    radar_http_start();
     if (mdns_init() == ESP_OK && mdns_hostname_set(RADAR_HOST) == ESP_OK) {
         mdns_service_add("Lolisoft WiFi Radar", "_http", "_tcp", 80, NULL, 0);
     }
@@ -597,4 +638,9 @@ void app_main(void)
     ESP_ERROR_CHECK(esp_wifi_set_csi_rx_cb(on_csi, NULL));
     ESP_ERROR_CHECK(esp_wifi_set_csi(true));
     portal_init();
+    sensors_init();
+    radar_http_start();
+#if CONFIG_RADAR_TTGO_DISPLAY
+    radar_ttgo_start();
+#endif
 }

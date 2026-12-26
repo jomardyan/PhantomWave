@@ -4,7 +4,7 @@
 
 ## Board compatibility
 
-Match the chip marking to the [firmware target](../README.md#compatible-esp32-boards). Each build needs at least **4 MiB of standard DIO flash** and a **2.4 GHz router that answers pings**. Hardware testing so far covers ESP32-S3. Check sampling and calibration on your board before training.
+Match the chip marking to the [firmware target](../README.md#compatible-esp32-boards). Each build needs at least **4 MiB of standard DIO flash** and a **2.4 GHz router that answers pings**. Hardware checks cover motion sensing on ESP32-S3 and TTGO T-Display V1.1, plus startup on the ESP32-C3 Super Mini OLED. Check sampling and calibration on your board before training.
 
 | Chip | Installer option | BOOT pin | Onboard RGB control |
 | --- | --- | --- | --- |
@@ -19,6 +19,47 @@ The classic ESP32 image expects two cores. Single-core variants such as ESP32-SO
 **ESP32-C6 is experimental.** The firmware limits the station to 802.11b/g/n on a 20 MHz channel. It processes only [802.11n HT20 training fields](https://github.com/espressif/esp-idf/blob/v5.5/components/esp_wifi/include/esp_wifi_he_types.h#L60-L66) and skips legacy and Wi-Fi 6 HE frames. Enable 802.11n on your 2.4 GHz router and check **Settings → Signal diagnostics** for a steady sample rate. A successful connection alone cannot confirm CSI capture. After calibration, walk across the link and check the activity trace.
 
 The project follows [ESP-IDF 5.5’s stable targets](https://github.com/espressif/esp-idf/blob/v5.5/tools/idf_py_actions/constants.py#L32-L33) and its [Wi-Fi CSI capability check](https://github.com/espressif/esp-idf/blob/v5.5/components/esp_wifi/Kconfig#L144-L146). ESP32-C2, ESP32-H2 and ESP32-P4 lack the required CSI support in this SDK. ESP32-C5 and ESP32-C61 are preview targets in 5.5. This project also excludes ESP8266.
+
+### TTGO T-Display V1.1
+
+Use this profile for the [original LILYGO T-Display](https://github.com/Xinyuan-LilyGO/documentation/blob/master/en/products/t-display-series/t-display/index.md) with the classic ESP32 and 240×135 ST7789V panel. The T-Display S3 uses different hardware. From a checkout without spaces, run these commands in ESP-IDF 5.5. Replace `COM5` with the board’s USB serial port.
+
+```sh
+python tools/pack.py
+cd firmware
+idf.py -B build-ttgo -D IDF_TARGET=esp32 -D SDKCONFIG=sdkconfig.ttgo -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;ttgo.defaults" build
+idf.py -B build-ttgo -p COM5 flash monitor
+```
+
+The separate configuration and build directory keep the default ESP32 profile available. Hold the board with USB on the left. Join the network on the setup screen and open **http://192.168.4.1/**. After joining your router, the footer shows the dashboard IP. Keep the room still until calibration finishes.
+
+| Button | Action |
+| --- | --- |
+| Tap the lower button (GPIO35) | Cycle through live activity, the 24-band CSI heatmap and statistics. The footer marks the current page. |
+| Tap the upper button (BOOT, GPIO0) | Return to the live page. When connected, restart calibration. |
+| Hold BOOT for four seconds during operation | Reopen Wi-Fi setup. |
+
+The live page shows **QUIET** in green, **MOTION** in red and **CHANGE** in amber. The number is activity from 0 to 100. A dashed line marks the threshold. On the heatmap, newer samples appear on the right. Dark gaps mean unavailable samples. Statistics show event counts, quality, sample rate and Wi-Fi channel.
+
+The display, buttons and battery circuit use dedicated pins. For sensors, the profile offers digital GPIO21, 22, 25, 26, 27, 32 and 33, plus ADC1 inputs 32, 33, 36 and 39. Older assignments on unavailable pins stay disabled until you reassign them in **Sensors**.
+
+### ESP32-C3 Super Mini OLED
+
+Build the current source for `esp32c3`. The [0.42″ Super Mini](https://michiel.vanderwulp.be/domotica/Modules/ESP32-C3-SuperMini-OLED/) has a 72×40 display on **SDA GPIO5, SCL GPIO6**. The C3 firmware checks I²C address `0x3C` once at boot. An acknowledgement identifies the address only. If your board has other hardware on those pins, turn off `CONFIG_RADAR_C3_OLED` in `idf.py menuconfig` before building.
+
+| Polish display text | Meaning |
+| --- | --- |
+| USTAW WIFI | Join the setup network shown across two lines, with a space between them. Open `192.168.4.1`. |
+| WIFI… / BRAK WIFI | Connecting / setup attempt failed. Check the Wi-Fi details and try again. |
+| KALIBRACJA | Keep the room still while calibration advances to 100%. |
+| CISZA / RUCH / ZMIANA | Quiet / motion detected / lasting scene change. |
+| BRAK CSI | The station has an IP address but lacks fresh signal samples. |
+
+After connection, the bottom line shows the dashboard IP. **AKT** is the activity score from 0 to 100. The ticks on the bar mark the motion threshold. The bars and negative number show Wi-Fi strength in dBm.
+
+If a line is clipped, check the panel offsets in [radar_oled.c](../firmware/src/radar_oled.c). The defaults are column 30 and COM offset 12, as in the [72×40 WiseChip layout](https://github.com/olikraus/u8g2/blob/master/csrc/u8x8_d_sh1106_72x40.c). For the [SSD1306 ER layout](https://github.com/olikraus/u8g2/blob/master/csrc/u8x8_d_ssd1306_72x40.c), use column 28 and COM offset 0 and rebuild.
+
+The OLED uses no sensor slot. Under **Sensors → GPIO assignments**, select GPIO5 or GPIO6 to check for **OLED**. Use that same SDA/SCL pair for other I²C devices, each with a unique address. An enabled module already using either pin for a different purpose or I²C on another pair takes priority at boot. Disable or reconfigure that module and restart the board to retry detection. If no device responds, both pins remain available.
 
 ## Use the Field guide
 
